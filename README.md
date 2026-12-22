@@ -1,0 +1,156 @@
+# Brisktab
+
+A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that lets AI agents drive your real Chrome. It works with any MCP client and ships a ready-made plugin for **Google Antigravity**. Inspired by how *Claude in Chrome* works and engineered to fix its biggest real-world bottlenecks (round-trip latency, token bloat, MV3 handshake drops, Chrome restart friction, and rigid permissions).
+
+---
+
+## Architecture
+
+```text
+┌─────────────────────────────┐
+│  AI agent (any MCP client)  │  (1 or more concurrent sessions)
+└──────────────┬──────────────┘
+               │ MCP JSON-RPC 2.0 (stdio, <30ms cold start)
+               ▼
+┌─────────────────────────────┐
+│      brisktab-mcp.mjs       │  Auto-spawns shared local daemon
+└──────────────┬──────────────┘
+               │ Local IPC (Unix socket / Named Pipe, multi-session mux)
+               ▼
+┌──────────────────────────────────────────────────────────────┐
+│                     bridge-daemon.mjs                        │
+│  • Token-authenticated loopback WebSocket (ws://127.0.0.1)   │
+│  • Native Messaging relay (com.brisktab.bridge)              │
+│  • MV3 wake-up request queue + health endpoint (/health)     │
+└──────────────┬─────────────────────────────┬─────────────────┘
+               │ Instant WS (zero restart)   │ Native Messaging
+               └──────────────┬──────────────┘
+                              ▼
+┌──────────────────────────────────────────────────────────────┐
+│           Chrome MV3 Extension (Service Worker)              │
+│  • Lazy on-demand injection (0 overhead on normal browsing)  │
+│  • Shadow DOM + same-origin iframe semantic DOM engine       │
+│  • Incremental Snapshot Diffing (+/~/-) & Token Telemetry    │
+│  • Turbo batch_actions runner & parallel read_tabs_batch     │
+│  • Lightweight MAIN-world console/fetch monitor (no infobar) │
+│  • Lazy on-demand CDP (chrome.debugger) for trusted input    │
+│  • Side Panel Command Center + Kill Switch + Playwright Exp. │
+└──────────────────────────────────────────────────────────────┘
+```
+
+---
+
+## Key Improvements Over Claude in Chrome
+
+| Capability | Claude in Chrome | Brisktab |
+|---|---|---|
+| **Multi-step forms/flows** | 1 tool call per click/type (slow round-trips) | **`batch_actions`**: up to 25 steps + auto DOM settle + diff snapshot in **1 LLM turn** (5–10× faster) |
+| **Token efficiency** | Re-sends full accessibility tree each turn | **Incremental Snapshot Diffing (`diff: true`)** + `interactive` mode cuts tokens by **60–95%** |
+| **Setup & connection** | Native Messaging only (requires Chrome restart) | **Dual-Transport**: Instant loopback WebSocket (zero Chrome restart) + Native Messaging fallback |
+| **MV3 stability** | Occasional silent handshake drops | `chrome.alarms` keepalive + exponential backoff + daemon-side transient request queueing |
+| **Normal browsing speed** | Persistent hooks / debugger overhead | **Zero global content scripts** — injected lazily only on agent-touched tabs |
+| **Console & Network capture** | Often triggers Chrome's yellow debugger infobar | **Lightweight MAIN-world ring buffer** (zero infobar) + lazy CDP only when `trusted: true` or `cdp_command` is needed |
+| **Visual targeting** | Raw screenshots without element coordinates | **Set-of-Marks (`screenshot({ annotate: true })`)** numbered badges (`e1`, `e2`...) + compact legend + JPEG compression (~70% smaller) |
+| **Shadow DOM & Iframes** | Often misses nested components | **Pierces open Shadow DOM & same-origin iframes** seamlessly |
+| **Multi-tab workflows** | Sequential tab reads | **`read_tabs_batch`** reads multiple tabs **in parallel** + per-session isolated Chrome Tab Groups |
+| **Permissions & Safety** | Rigid repeated prompts | **3 Live Modes** (`Autopilot`, `Balanced`, `Strict`), domain allow/block globs, password redaction, live Side Panel approvals, and **`Alt+Shift+P` Kill Switch** |
+| **Recording** | GIF recording | GIF recording with click markers, saved straight to disk, plus a one-click Playwright test export |
+
+---
+
+## Quick Start (Under 60 Seconds)
+
+### 1. Initialize the Bridge Token & Config
+```bash
+npm run setup
+```
+This creates `~/.brisktab/bridge.json` (mode `0600`) with your local port (`19229`) and random 256-bit bridge token.
+
+### 2. Load the Chrome Extension (Unpacked)
+1. Open `chrome://extensions` in Google Chrome (or Brave/Arc/Chromium).
+2. Enable **Developer mode** (top-right toggle).
+3. Click **Load unpacked** and select the [`extension/`](./extension) folder in this repository.
+4. Click the **Brisktab** icon → expand **Bridge Connection Settings** → paste your token from Step 1 → click **Save & Connect**.
+
+*(Optional — Native Messaging without pasting tokens)*:
+```bash
+node bin/brisktab-setup.mjs --extension-id <YOUR_32_CHAR_EXTENSION_ID>
+```
+
+### 3. Connect your agent
+**Option A — Google Antigravity plugin (Recommended for Antigravity):**
+```bash
+node bin/brisktab-setup.mjs --install-plugin
+```
+This installs `brisktab` (MCP server + agent rules + `chrome-autopilot` skill) to `~/.gemini/config/plugins/brisktab`.
+
+**Option B — Add directly to `~/.gemini/config/mcp_config.json`:**
+```json
+{
+  "mcpServers": {
+    "brisktab": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs"]
+    }
+  }
+}
+```
+
+**Option C — Any other MCP client:** register a stdio MCP server named `brisktab` with command `node` and argument `/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs`.
+
+### 4. Verify Health
+```bash
+npm run doctor
+```
+
+---
+
+## Available MCP Tools (30)
+
+- **Tabs, windows & browsers**: `tabs_list`, `tab_create`, `tab_close`, `tab_focus`, `resize_window`, `list_browsers`, `select_browser`
+- **Navigation & waiting**: `navigate` (URL, `back`, `forward`, `reload`), `wait_for` (selector, text, URL, idle, or `ms`)
+- **Perception**: `read_page` (`interactive`/`compact`/`full`, `diff: true`, scoped by `selector` or `ref`), `read_tabs_batch`, `extract_text`, `find_elements`, `screenshot` (CSS-pixel coordinates, Set-of-Marks `annotate`, `region` zoom)
+- **Interaction**: `click` (single/double/triple, hover, right-click), `type_text`, `press_key` (`repeat`), `scroll` (page, container, or the container under x/y), `select_option`, `drag`, `upload_file` (local paths or a screenshot, into file inputs or drop zones), `batch_actions` (up to 25 steps)
+- **Browser data**: `history_search` (the user approves every search), `bookmarks_search`, `downloads` (list, or wait for a download and get its file path). Each needs an optional Chrome permission the user grants with one click the first time; turn them off again in the side panel under Browser data.
+- **Recording**: `record_gif` (frames captured after each action, clicks marked, saved to disk)
+- **Debugging**: `execute_js`, `inspect_console`, `inspect_network`, `cdp_command`
+
+Every element-targeting tool (and every `batch_actions` step) accepts `target_text`, a visible label, placeholder or name, so a known flow needs no `read_page`/`find_elements` turn first. `trusted: true` uses real input through `chrome.debugger` for rich editors (WhatsApp, Slack, Notion); it can be set once for a whole batch, and the debugger detaches by itself 4 s after the last trusted action, clearing Chrome's debugging bar.
+
+When an approval is waiting and no side panel is open, a system notification shows it, with Allow and Deny buttons. Screenshots of a background tab show it only for the capture, then switch back to the tab the user had open.
+
+Every action settles before returning: it waits until the DOM has been quiet for 50 ms and any fetch/XHR the action started has finished (capped at 2 s), so the next read sees the result without blind sleeps.
+
+## Speed
+
+Median latency per call from the MCP session side (daemon + WebSocket + extension + page), local fixture page, `npm run bench`:
+
+| Call | Before 1.2 | 1.2 |
+|---|---|---|
+| click (no side effects) | 137 ms | 56 ms |
+| screenshot | 82 ms | 21 ms |
+| navigate (same origin) | 170 ms | 94 ms |
+| 4-step `batch_actions` | 141 ms | 114 ms |
+| `read_page`, `find_elements`, `execute_js` | ~1 ms | ~1 ms |
+
+`press_key` now settles like other actions (~55 ms, previously 1 ms with no wait), so Enter/Escape results are visible on the next read.
+
+## Development & Tests
+
+Zero external dependencies — runs natively on Node.js 18+ (tested on Node 24):
+```bash
+npm test               # unit tests
+npm run test:browser   # every tool end-to-end in a real Chromium with the extension loaded
+npm run bench          # latency benchmark
+```
+
+To release, run `npm run package:extension`. It builds the Chrome Web Store upload at `dist/brisktab-extension-<version>.zip` and fails if the extension and npm versions disagree. Store listing text and permission justifications are in [STORE_LISTING.md](STORE_LISTING.md), and the privacy policy is in [PRIVACY.md](PRIVACY.md).
+The browser tests need a Chromium build that honors `--load-extension` (branded Chrome 137+ does not). They use the newest Playwright "Chrome for Testing" install (`npx playwright install chromium`) or `$BRISKTAB_CHROME_BIN`, and skip if neither exists.
+
+## License
+
+Brisktab is licensed under the [Apache License 2.0](LICENSE). Copyright © 2026 Tushar Jindal. See [NOTICE](NOTICE).
+
+The name "Brisktab" and its logo are not covered by that license. See [TRADEMARKS.md](TRADEMARKS.md). To contribute, read [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Brisktab is an independent project. It is not affiliated with, endorsed by, or sponsored by Google or Anthropic. Google Antigravity and Chrome are trademarks of Google LLC. Claude is a trademark of Anthropic, PBC.

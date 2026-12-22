@@ -1,0 +1,80 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Fixture</title>
+<style>
+  body { font: 14px system-ui; margin: 20px; }
+  #drop { width: 200px; height: 80px; border: 2px dashed #888; }
+  .card { width: 120px; height: 40px; background: #cde; margin: 6px; cursor: grab; }
+  #lane { width: 200px; min-height: 100px; border: 1px solid #333; }
+</style>
+</head>
+<body>
+  <h1>Fixture Page</h1>
+  <form id="f" method="post" action="/submit">
+    <label for="name">Name</label> <input id="name" name="name" placeholder="Your name" />
+    <label for="pw">Password</label> <input id="pw" type="password" name="pw" />
+    <select id="color" name="color"><option value="r">Red</option><option value="g">Green</option></select>
+    <label><input id="agree" type="checkbox" name="agree" /> Agree</label>
+    <textarea id="bio" name="bio"></textarea>
+    <button id="submit" type="submit">Submit</button>
+  </form>
+
+  <button id="load">Load more</button>
+  <ul id="results"></ul>
+
+  <button id="err" onclick="console.error('fixture-error', 42); fetch('/api/fail')">Make error</button>
+  <div id="counter" data-dbl="0" data-clicks="0" ondblclick="this.dataset.dbl = +this.dataset.dbl + 1" onclick="this.dataset.clicks = +this.dataset.clicks + 1" tabindex="0">Counter</div>
+  <input id="keys" placeholder="keys" />
+
+  <input id="file" type="file" multiple />
+  <div id="fileinfo"></div>
+  <div id="drop">Drop files here</div>
+  <div id="dropinfo"></div>
+
+  <div class="card" id="card1" draggable="true">Card 1</div>
+  <div id="lane">Lane</div>
+  <div id="laneinfo"></div>
+
+  <x-widget></x-widget>
+  <div id="scroller" style="height:80px;overflow:auto;border:1px solid #999"><div style="height:600px">Tall content</div></div>
+  <p id="selectme">Triple click selects this whole paragraph of text.</p>
+
+  <script>
+    customElements.define('x-widget', class extends HTMLElement {
+      connectedCallback() {
+        const s = this.attachShadow({ mode: 'open' });
+        s.innerHTML = '<button id="shadowbtn">Shadow Button</button><span id="shadowout"></span>';
+        s.querySelector('button').onclick = () => (s.querySelector('#shadowout').textContent = 'shadow-clicked');
+      }
+    });
+    document.getElementById('load').onclick = async () => {
+      await fetch('/api/slow?ms=250');
+      const ul = document.getElementById('results');
+      for (let i = 0; i < 3; i++) {
+        const li = document.createElement('li');
+        li.innerHTML = '<a href="#r' + i + '">Result ' + i + '</a>';
+        ul.appendChild(li);
+      }
+    };
+    document.getElementById('file').onchange = (e) => {
+      document.getElementById('fileinfo').textContent = [...e.target.files].map((f) => f.name + ':' + f.size).join(',');
+    };
+    const drop = document.getElementById('drop');
+    drop.addEventListener('dragover', (e) => e.preventDefault());
+    drop.addEventListener('drop', (e) => {
+      e.preventDefault();
+      document.getElementById('dropinfo').textContent = [...e.dataTransfer.files].map((f) => f.name + ':' + f.size).join(',');
+    });
+    const lane = document.getElementById('lane');
+    document.getElementById('card1').addEventListener('dragstart', (e) => e.dataTransfer.setData('text/plain', 'card1'));
+    lane.addEventListener('dragover', (e) => e.preventDefault());
+    lane.addEventListener('drop', (e) => {
+      e.preventDefault();
+      document.getElementById('laneinfo').textContent = 'dropped:' + e.dataTransfer.getData('text/plain');
+    });
+    document.getElementById('keys').addEventListener('keydown', (e) => (e.target.dataset.last = e.key + ':' + (+(e.target.dataset.count || 0) + 1), e.target.dataset.count = +(e.target.dataset.count || 0) + 1));
+  </script>
+</body>
+</html>

@@ -1,0 +1,105 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { DEFAULT_SETTINGS, PERMISSION_MODES } from '../extension/shared/constants.js';
+import { evaluatePermission, matchesDomainPattern } from '../extension/shared/permissions.js';
+
+test('matchesDomainPattern supports exact hosts, wildcard subdomains, and scheme globs', () => {
+  assert.equal(matchesDomainPattern('http://localhost:3000/app', 'localhost'), true);
+  assert.equal(matchesDomainPattern('https://api.staging.example.com', '*.example.com'), true);
+  assert.equal(matchesDomainPattern('https://example.com', '*.example.com'), true);
+  assert.equal(matchesDomainPattern('https://evil-example.com', '*.example.com'), false);
+  assert.equal(matchesDomainPattern('chrome://settings', 'chrome://*'), true);
+});
+
+test('DEFAULT_SETTINGS enables autonomous Autopilot out of the box', () => {
+  assert.equal(DEFAULT_SETTINGS.permissionMode, PERMISSION_MODES.AUTOPILOT);
+  const res = evaluatePermission({
+    tool: 'click',
+    url: 'https://github.com/Tjindl/brisktab',
+    settings: DEFAULT_SETTINGS,
+  });
+  assert.equal(res.allow, true);
+  assert.equal(res.needsApproval, false);
+
+  // Navigating away from chrome://extensions is allowed cleanly
+  const navAway = evaluatePermission({
+    tool: 'navigate',
+    url: 'chrome://extensions/',
+    settings: DEFAULT_SETTINGS,
+  });
+  assert.equal(navAway.allow, true);
+});
+
+test('evaluatePermission enforces Kill Switch, blocklist, and Balanced/Strict/Autopilot modes', () => {
+  const paused = evaluatePermission({
+    tool: 'read_page',
+    url: 'http://localhost:3000',
+    settings: { ...DEFAULT_SETTINGS, paused: true },
+  });
+  assert.equal(paused.allow, false);
+  assert.equal(paused.needsApproval, false);
+
+  const blocked = evaluatePermission({
+    tool: 'click',
+    url: 'https://portal.bank.com/transfer',
+    settings: {
+      ...DEFAULT_SETTINGS,
+      permissionMode: PERMISSION_MODES.AUTOPILOT,
+      blockedDomains: ['*.bank.com'],
+    },
+  });
+  assert.equal(blocked.allow, false);
+  assert.equal(blocked.needsApproval, false);
+
+  const localClick = evaluatePermission({
+    tool: 'click',
+    url: 'http://localhost:5173',
+    settings: { ...DEFAULT_SETTINGS, permissionMode: PERMISSION_MODES.BALANCED },
+  });
+  assert.equal(localClick.allow, true);
+
+  const untrustedClick = evaluatePermission({
+    tool: 'click',
+    url: 'https://shop.example.org/cart',
+    settings: { ...DEFAULT_SETTINGS, permissionMode: PERMISSION_MODES.BALANCED },
+  });
+  assert.equal(untrustedClick.allow, false);
+  assert.equal(untrustedClick.needsApproval, true);
+
+  const untrustedRead = evaluatePermission({
+    tool: 'read_page',
+    url: 'https://shop.example.org/cart',
+    settings: { ...DEFAULT_SETTINGS, permissionMode: PERMISSION_MODES.BALANCED },
+  });
+  assert.equal(untrustedRead.allow, true);
+
+  const strictLocal = evaluatePermission({
+    tool: 'type_text',
+    url: 'http://localhost:5173',
+    settings: { ...DEFAULT_SETTINGS, permissionMode: PERMISSION_MODES.STRICT },
+  });
+  assert.equal(strictLocal.allow, false);
+  assert.equal(strictLocal.needsApproval, true);
+});
+
+test('history_search asks in every mode and ignores trusted sites; paused still blocks it', () => {
+  for (const permissionMode of Object.values(PERMISSION_MODES)) {
+    const v = evaluatePermission({ tool: 'history_search', settings: { permissionMode, trustedDomains: ['*'] } });
+    assert.equal(v.allow, false, permissionMode);
+    assert.equal(v.needsApproval, true, permissionMode);
+    assert.equal(v.alwaysAsk, true, permissionMode);
+  }
+  const paused = evaluatePermission({ tool: 'history_search', settings: { paused: true } });
+  assert.equal(paused.needsApproval, false);
+});
+
+test('bookmarks and downloads are reads that the current tab\'s blocklist does not affect', () => {
+  for (const tool of ['bookmarks_search', 'downloads']) {
+    const v = evaluatePermission({
+      tool,
+      url: 'https://bank.example.com/',
+      settings: { permissionMode: PERMISSION_MODES.STRICT, blockedDomains: ['bank.example.com'] },
+    });
+    assert.equal(v.allow, true, tool);
+  }
+});

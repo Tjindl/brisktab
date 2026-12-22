@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Brisktab</title>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <!-- Main view: what the agent is doing, and what it did -->
+    <div id="viewMain">
+      <header class="bar">
+        <div class="status" id="status" data-state="offline">
+          <span class="dot"></span><span id="statusText">Connecting…</span>
+        </div>
+        <button class="icon-btn" id="btnOpenSettings" title="Settings" aria-label="Settings">
+          <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
+            <circle cx="10" cy="10" r="2.6" />
+            <path d="M10 1.8v2.4M10 15.8v2.4M18.2 10h-2.4M4.2 10H1.8M15.8 4.2l-1.7 1.7M5.9 14.1l-1.7 1.7M15.8 15.8l-1.7-1.7M5.9 5.9 4.2 4.2" stroke-linecap="round" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="now" id="now" data-state="offline" aria-live="polite">
+        <div class="pulse"></div>
+        <p class="now-line" id="nowLine">Waiting for your agent</p>
+        <div class="now-when" id="nowWhen">Ask your agent to do something in Chrome and it will show up here.</div>
+        <button class="now-tab hidden" id="nowTab" title="Show this tab">
+          <img id="nowFav" alt="" />
+          <span>
+            <span class="t" id="nowTitle"></span>
+            <span class="d" id="nowHost"></span>
+          </span>
+        </button>
+        <div class="now-controls">
+          <button class="btn stop wide" id="btnPause">
+            <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" id="pauseGlyph"><rect width="12" height="12" rx="2" fill="currentColor" /></svg>
+            <span id="pauseLabel">Stop agent</span>
+            <span class="kbd">Alt+Shift+P</span>
+          </button>
+        </div>
+        <div class="recording hidden" id="recording">
+          <span class="rec-dot"></span><span id="recordingText">Recording a GIF of this tab</span>
+        </div>
+      </section>
+
+      <div id="asks"></div>
+
+      <section class="log">
+        <div class="log-head">
+          <h2>Activity</h2>
+          <div class="log-actions">
+            <button class="btn quiet" id="btnExportPw" title="Copy these actions as a Playwright test">Copy as Playwright</button>
+            <button class="btn quiet" id="btnClear">Clear</button>
+          </div>
+        </div>
+        <ol class="entries" id="entries"></ol>
+        <p class="log-empty" id="logEmpty">Nothing yet. Actions the agent takes in your browser are listed here, newest first.</p>
+        <p class="log-foot muted num" id="logFoot"></p>
+      </section>
+    </div>
+
+    <!-- Settings view -->
+    <div id="viewSettings" class="hidden">
+      <header class="bar">
+        <button class="btn quiet back" id="btnCloseSettings">
+          <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8.5 2.5 4 7l4.5 4.5" stroke-linecap="round" stroke-linejoin="round" /></svg>
+          Back
+        </button>
+      </header>
+
+      <div class="settings">
+        <section>
+          <h2>What the agent can do without asking</h2>
+          <div class="choices" id="modes">
+            <label class="choice">
+              <input type="radio" name="mode" value="autopilot" />
+              <b>Everything</b>
+              <span>Clicks, types and navigates on its own. Use the stop button or Alt+Shift+P to take over.</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="mode" value="balanced" />
+              <b>Ask on unfamiliar sites</b>
+              <span>Reads anywhere. Asks before clicking or typing on sites that aren't in your trusted list.</span>
+            </label>
+            <label class="choice">
+              <input type="radio" name="mode" value="strict" />
+              <b>Ask every time</b>
+              <span>Reads anywhere. Asks before every click, keystroke, navigation and script.</span>
+            </label>
+          </div>
+        </section>
+
+        <section>
+          <h2>Trusted sites</h2>
+          <p class="muted">Never asks here. Use <code>*.example.com</code> to include subdomains.</p>
+          <ul class="sites" id="trustedList"></ul>
+          <form class="add" data-key="trustedDomains">
+            <input class="input" placeholder="github.com" aria-label="Add a trusted site" />
+            <button class="btn" type="submit">Add</button>
+          </form>
+        </section>
+
+        <section>
+          <h2>Blocked sites</h2>
+          <p class="muted">The agent can't read or act on these.</p>
+          <ul class="sites" id="blockedList"></ul>
+          <form class="add" data-key="blockedDomains">
+            <input class="input" placeholder="bank.example.com" aria-label="Add a blocked site" />
+            <button class="btn" type="submit">Add</button>
+          </form>
+        </section>
+
+        <section>
+          <h2>On the page</h2>
+          <label class="switch">
+            <span>Highlight what the agent touches<span class="hint">A brief outline on each element it clicks or types into.</span></span>
+            <input type="checkbox" id="chkHighlights" />
+          </label>
+          <label class="switch">
+            <span>Show a status pill while acting<span class="hint">A small label in the corner of the page.</span></span>
+            <input type="checkbox" id="chkBanner" />
+          </label>
+          <label class="switch">
+            <span>Keep agent tabs in a tab group<span class="hint">Tabs the agent opens are grouped under “Brisktab”.</span></span>
+            <input type="checkbox" id="chkAutoGroup" />
+          </label>
+        </section>
+
+        <section>
+          <h2>Browser data</h2>
+          <label class="switch">
+            <span>Browsing history<span class="hint">Even when on, the agent asks before every search.</span></span>
+            <input type="checkbox" class="grant" data-permission="history" />
+          </label>
+          <label class="switch">
+            <span>Bookmarks<span class="hint">Lets the agent search your bookmarks.</span></span>
+            <input type="checkbox" class="grant" data-permission="bookmarks" />
+          </label>
+          <label class="switch">
+            <span>Downloads<span class="hint">Lets the agent find files it downloaded and where they were saved.</span></span>
+            <input type="checkbox" class="grant" data-permission="downloads" />
+          </label>
+        </section>
+
+        <section>
+          <h2>Connection</h2>
+          <div class="error hidden" id="bridgeErr"></div>
+          <div class="field">
+            <label for="bridgeToken">Bridge token</label>
+            <div class="row">
+              <input class="input code" id="bridgeToken" type="password" autocomplete="off" spellcheck="false" />
+              <button class="btn" id="btnToggleToken" type="button">Show</button>
+            </div>
+            <span class="muted">From <code>~/.brisktab/bridge.json</code>, created by <code>npm run setup</code>.</span>
+          </div>
+          <div class="field">
+            <label for="wsPort">Port</label>
+            <input class="input num" id="wsPort" type="number" min="1024" max="65535" />
+          </div>
+          <label class="switch">
+            <span>Use native messaging when available<span class="hint">Connects without a token once the native host is installed.</span></span>
+            <input type="checkbox" id="chkNative" />
+          </label>
+          <div class="row">
+            <button class="btn primary" id="btnSaveBridge">Save and reconnect</button>
+            <button class="btn" id="btnReconnect">Reconnect</button>
+          </div>
+        </section>
+
+        <section>
+          <h2>Troubleshooting</h2>
+          <div class="row spread">
+            <span id="cdpStatus" class="muted"></span>
+            <button class="btn" id="btnDetachCdp">Detach debugger</button>
+          </div>
+          <div class="row spread">
+            <span class="muted">Restart the extension's background worker.</span>
+            <button class="btn" id="btnReloadExt">Reload extension</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="toast hidden" id="toast" role="status"></div>
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

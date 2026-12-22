@@ -1,0 +1,207 @@
+body {
+  min-height: 100vh;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--rule);
+}
+.bar .back {
+  margin-left: -8px;
+}
+
+.now-controls {
+  margin-top: 16px;
+}
+.now[data-state='paused'] #btnPause {
+  border-color: var(--rule);
+  color: var(--ink);
+}
+.now[data-state='offline'] .now-controls {
+  display: none;
+}
+
+.recording {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  color: var(--stop);
+  font-weight: 500;
+}
+.rec-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ---------- activity log ---------- */
+.log {
+  border-top: 1px solid var(--rule);
+  padding: 4px 0 24px;
+}
+.log-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 4px 16px;
+}
+h2 {
+  margin: 0;
+  font-size: var(--t-lead);
+  font-weight: 600;
+}
+.log-actions {
+  display: flex;
+}
+
+.entries {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.entry {
+  display: grid;
+  grid-template-columns: 3.9em 1fr auto;
+  gap: 0 10px;
+  padding: 7px 16px;
+  cursor: pointer;
+}
+.entry:hover {
+  background: var(--raised);
+}
+.entry .time {
+  color: var(--faint);
+  font-size: var(--t-small);
+  padding-top: 1px;
+}
+.entry .what {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.entry .ms {
+  color: var(--faint);
+  font-size: var(--t-small);
+  padding-top: 1px;
+}
+.entry .detail {
+  grid-column: 2 / 4;
+  margin-top: 4px;
+  color: var(--muted);
+}
+.entry .detail pre {
+  margin: 4px 0 0;
+  padding: 8px;
+  max-height: 160px;
+  overflow: auto;
+  border-radius: var(--r-control);
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  font: 11.5px/1.5 var(--code);
+  white-space: pre-wrap;
+}
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--signal);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.entry.fail .what {
+  color: var(--stop);
+  font-weight: 500;
+}
+.entry.fail .detail .err {
+  color: var(--stop);
+}
+/* Steps inside a batch hang under it. */
+.entry .steps {
+  grid-column: 2 / 4;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+}
+.entry .steps li::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 1px;
+  margin: 0 8px 4px 0;
+  background: var(--faint);
+}
+
+.log-empty {
+  margin: 8px 16px 0;
+  color: var(--muted);
+  max-width: 34em;
+}
+.log-foot {
+  margin: 12px 16px 0;
+  font-size: var(--t-small);
+}
+
+/* ---------- settings ---------- */
+.settings section {
+  padding: 16px;
+  display: grid;
+  gap: 10px;
+}
+.settings section + section {
+  border-top: 1px solid var(--rule);
+}
+.settings p {
+  margin: 0;
+}
+.row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.row.spread {
+  justify-content: space-between;
+}
+.row .input {
+  flex: 1;
+}
+.sites {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.sites li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 32px;
+  padding-left: 2px;
+  border-bottom: 1px solid var(--rule);
+}
+.sites li:empty {
+  display: none;
+}
+.add {
+  display: flex;
+  gap: 8px;
+}
+
+.toast {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  padding: 10px 14px;
+  border-radius: var(--r-control);
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 500;
+}

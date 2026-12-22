@@ -1,0 +1,12 @@
+{
+  "name": "brisktab",
+  "displayName": "Brisktab",
+  "version": "1.4.0",
+  "description": "High-speed local Chrome MV3 extension + MCP bridge with incremental snapshot diffs, turbo batch actions, Shadow DOM piercing, Set-of-Marks screenshots, and granular safety controls.",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Inspect my open Chrome tabs and summarize the key differences in parallel",
+    "Test my localhost web app in Chrome, check console/network errors, and verify the UI",
+    "Fill out and submit the form on my active Chrome tab in a single batched step"
+  ]
+}

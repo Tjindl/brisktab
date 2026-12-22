@@ -1,0 +1,65 @@
+# Chrome Web Store submission
+
+Ready-to-paste text for the Chrome Web Store Developer Dashboard. Build the upload with `npm run package:extension`; it creates `dist/brisktab-extension-<version>.zip`.
+
+## Store listing
+
+**Name:** Brisktab
+
+**Summary** (from manifest, 132 characters max):
+Let AI agents drive your real Chrome over a fast local MCP bridge: batch actions, snapshot diffs, Set-of-Marks, safety controls.
+
+**Category:** Developer Tools
+
+**Description:**
+Brisktab lets the AI agent on your computer (Google Antigravity or any MCP client) use your real Chrome: open tabs, read pages, click, type, fill forms and debug web apps, while you stay in control.
+
+Built for speed:
+• Batch up to 25 steps (click, type, wait) in a single agent turn
+• Incremental page snapshots send only what changed, cutting tokens by 60–95%
+• Set-of-Marks screenshots label every clickable element
+• Reads open Shadow DOM and same-origin iframes
+• Connects instantly over a local WebSocket, with no Chrome restart
+
+Built for safety:
+• Three permission modes: Autopilot, Balanced, Strict
+• Allow and block lists for domains
+• Password fields are redacted
+• Approve actions from the side panel or a notification
+• Kill Switch (Alt+Shift+P) stops all agent control instantly
+
+Private by design: Brisktab talks only to a bridge on your own computer. No accounts, no servers, no analytics.
+
+Setup takes under a minute: see the README in the Brisktab repository.
+
+**Assets you still need:** at least one 1280×800 screenshot (the side panel during a task works well) and a 440×280 promo tile. The 128×128 icon is `extension/icons/icon-128.png`.
+
+## Privacy practices tab
+
+**Single purpose:**
+Lets an AI agent that the user runs on their own computer read and operate web pages in the user's Chrome browser, under the user's control.
+
+**Permission justifications:**
+
+| Permission | Justification |
+|---|---|
+| `tabs` | List, open, focus and close tabs when the agent works across tabs. |
+| `tabGroups` | Put the tabs each agent session opens into its own labeled tab group, so the user can see what the agent touched. |
+| `scripting` | Inject the page-reading and interaction script into a tab only when the agent acts on that tab. Nothing is injected on other pages. |
+| `storage` | Save the user's settings (permission mode, domain lists, bridge connection). |
+| `alarms` | Keep the connection to the local bridge alive while the MV3 service worker sleeps. |
+| `sidePanel` | Show the Command Center: live activity, approvals, settings and the Kill Switch. |
+| `debugger` | Attached only on demand, for real keyboard and mouse input in rich editors and for explicit DevTools-protocol requests. It detaches automatically a few seconds after use. |
+| `nativeMessaging` | Optional connection to the user's locally installed Brisktab bridge, without pasting a token. |
+| `webNavigation` | Detect when a navigation started by the agent has finished, so the next read sees the loaded page. |
+| `notifications` | Show approval requests (Allow or Deny) when the side panel is closed. |
+| `history` (optional) | Search browsing history when the agent asks. Granted by the user once, and every search is approved individually. |
+| `bookmarks` (optional) | Search bookmarks when the agent asks. Granted by the user. |
+| `downloads` (optional) | List downloads, or wait for one, so the agent can find a file it downloaded. Granted by the user. |
+| Host permission `<all_urls>` | The user decides which sites the agent works on, so the extension must be able to act on any site. Domain allow and block lists in settings restrict this. |
+
+**Remote code:** The extension ships all of its own code. However, the `execute_js` tool runs JavaScript that the user's agent supplies, inside the page (not in the extension), the way DevTools does. Declare this honestly and use the justification above; it is the part most likely to draw reviewer questions.
+
+**Data usage:** Check *Website content*, *Web history* and *User activity*. Certify that data is not sold, not used for purposes unrelated to the single purpose, and not used for creditworthiness or lending.
+
+**Privacy policy URL:** the public URL of `PRIVACY.md` once the repository is public.

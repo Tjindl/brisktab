@@ -1,0 +1,63 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>Chat fixture</title>
+<style>
+  body { font: 14px system-ui; margin: 0; display: flex; height: 100vh; }
+  #list { width: 220px; border-right: 1px solid #ccc; }
+  .chat { padding: 10px; cursor: pointer; }
+  main { flex: 1; display: flex; flex-direction: column; }
+  #messages { flex: 1; padding: 10px; white-space: pre-wrap; }
+  #composer { min-height: 40px; border-top: 1px solid #ccc; padding: 10px; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+  <div id="list">
+    <div class="chat" role="button" tabindex="0">Ada Lovelace Fan Club</div>
+    <div class="chat" role="button" tabindex="0">Ada Lovelace</div>
+    <div class="chat" role="button" tabindex="0">Grace Hopper</div>
+    <button>Reply</button><button>Reply</button>
+  </div>
+  <main>
+    <h2 id="open">No chat open</h2>
+    <div id="messages"></div>
+    <!-- Like Lexical/WhatsApp: the editor owns its model and only accepts trusted input. -->
+    <div id="composer" contenteditable="true" role="textbox" aria-placeholder="Type a message"></div>
+  </main>
+  <script>
+    for (const c of document.querySelectorAll('.chat')) c.onclick = () => (document.getElementById('open').textContent = c.textContent);
+    const ed = document.getElementById('composer');
+    let model = '';
+    window.__log = [];
+    const render = () => {
+      ed.textContent = model;
+      const r = document.createRange();
+      r.selectNodeContents(ed);
+      r.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    };
+    ed.addEventListener('beforeinput', (e) => {
+      e.preventDefault();
+      __log.push(e.inputType + ':' + e.isTrusted);
+      if (!e.isTrusted) return;
+      if (e.inputType === 'insertText' || e.inputType === 'insertCompositionText') model += e.data || '';
+      else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') model += '\n';
+      else if (e.inputType.startsWith('delete')) model = getSelection().toString().length >= model.length ? '' : model.slice(0, -1);
+      render();
+    });
+    ed.addEventListener('keydown', (e) => {
+      if (!e.isTrusted) return;
+      if (e.keyCode === 13 && !e.shiftKey) {
+        e.preventDefault();
+        if (model) document.getElementById('messages').textContent += '[' + document.getElementById('open').textContent + '] ' + model + '\n';
+        model = '';
+        render();
+      }
+    });
+    // Synthetic edits that bypass the editor are reverted, as a framework re-render would do.
+    new MutationObserver(() => { if (ed.textContent !== model) render(); }).observe(ed, { childList: true, characterData: true, subtree: true });
+  </script>
+</body>
+</html>

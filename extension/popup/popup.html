@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Brisktab</title>
+    <link rel="stylesheet" href="../ui/base.css" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <div class="status" id="status" data-state="offline">
+        <span class="dot"></span><span id="statusText">Connecting…</span>
+      </div>
+    </header>
+
+    <!-- Shown until the bridge connects -->
+    <section class="setup hidden" id="setup">
+      <h1>Connect Brisktab</h1>
+      <ol class="steps">
+        <li>In the project folder, run <code>npm run setup</code>.</li>
+        <li>Paste the bridge token it printed (also in <code>~/.brisktab/bridge.json</code>).</li>
+      </ol>
+      <div class="error hidden" id="err"></div>
+      <form class="token" id="tokenForm">
+        <input class="input code" id="bridgeToken" type="password" placeholder="Bridge token" autocomplete="off" spellcheck="false" aria-label="Bridge token" />
+        <button class="btn primary" type="submit">Connect</button>
+      </form>
+      <details>
+        <summary>Port</summary>
+        <input class="input num" id="wsPort" type="number" min="1024" max="65535" aria-label="Port" />
+      </details>
+    </section>
+
+    <!-- Shown when connected -->
+    <section class="now compact" id="now" data-state="idle" aria-live="polite">
+      <div class="pulse"></div>
+      <p class="now-line" id="nowLine">Waiting for your agent</p>
+      <div class="now-when" id="nowWhen">Actions appear here as the agent works.</div>
+      <button class="btn stop wide" id="btnPause">
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true" id="pauseGlyph"><rect width="12" height="12" rx="2" fill="currentColor" /></svg>
+        <span id="pauseLabel">Stop agent</span>
+        <span class="kbd">Alt+Shift+P</span>
+      </button>
+    </section>
+
+    <section class="modes" id="modesSection">
+      <h2>Without asking, the agent can</h2>
+      <div class="seg" id="modes" role="radiogroup" aria-label="What the agent can do without asking">
+        <label><input type="radio" name="mode" value="autopilot" /><span>Do everything</span></label>
+        <label><input type="radio" name="mode" value="balanced" /><span>Act on trusted sites</span></label>
+        <label><input type="radio" name="mode" value="strict" /><span>Only read</span></label>
+      </div>
+    </section>
+
+    <footer>
+      <button class="btn wide" id="btnSidePanel">
+        Show activity and settings
+        <span class="kbd">Alt+Shift+A</span>
+      </button>
+    </footer>
+
+    <script type="module" src="popup.js"></script>
+  </body>
+</html>

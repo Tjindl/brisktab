@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "brisktab": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs"]
+    }
+  }
+}
