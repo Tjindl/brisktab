@@ -42,9 +42,9 @@ Setup takes under a minute: see the README in the Brisktab repository.
 | Screenshot 3, 1280×800 | `store/screenshot-3-settings.png`: permission modes and site lists |
 | Small promo tile, 440×280 | `store/promo-small.png` |
 
-**Website:** https://tjindl.github.io/antigravity-chrome-extension/
+**Website:** https://tjindl.github.io/brisktab/
 
-**Support URL:** https://github.com/Tjindl/antigravity-chrome-extension/issues
+**Support URL:** https://github.com/Tjindl/brisktab/issues
 
 ## Privacy practices tab
 
@@ -74,4 +74,4 @@ Lets an AI agent that the user runs on their own computer read and operate web p
 
 **Data usage:** Check *Website content*, *Web history* and *User activity*. Certify that data is not sold, not used for purposes unrelated to the single purpose, and not used for creditworthiness or lending.
 
-**Privacy policy URL:** https://tjindl.github.io/antigravity-chrome-extension/privacy.html (built from `PRIVACY.md` by the website workflow).
+**Privacy policy URL:** https://tjindl.github.io/brisktab/privacy.html (built from `PRIVACY.md` by the website workflow).

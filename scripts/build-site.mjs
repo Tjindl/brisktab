@@ -136,6 +136,28 @@ function privacyPage() {
   );
 }
 
+// ---------------------------------------------------------------- support links
+
+/**
+ * Support links from .github/FUNDING.yml, the same file GitHub reads for the Sponsor button, so
+ * there's one place to fill in. Commented-out or placeholder entries are ignored.
+ */
+function supportHtml() {
+  const file = path.join(root, '.github', 'FUNDING.yml');
+  if (!fs.existsSync(file)) return '';
+  const cfg = {};
+  for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+    const m = line.match(/^([a-z_]+):\s*([A-Za-z0-9_-]+)\s*$/);
+    if (m && !/^YOUR_/.test(m[2])) cfg[m[1]] = m[2];
+  }
+  const links = [
+    cfg.patreon && `<a href="https://www.patreon.com/${esc(cfg.patreon)}">Patreon</a>`,
+    cfg.buy_me_a_coffee && `<a href="https://www.buymeacoffee.com/${esc(cfg.buy_me_a_coffee)}">Buy Me a Coffee</a>`,
+  ].filter(Boolean);
+  if (!links.length) return '';
+  return `<p class="support">Brisktab is free. If it saves you time, you can support its development on ${links.join(' or ')}.</p>`;
+}
+
 // ---------------------------------------------------------------- build
 
 fs.rmSync(out, { recursive: true, force: true });
@@ -145,14 +167,14 @@ fs.copyFileSync(path.join(root, 'extension', 'icons', 'icon-128.png'), path.join
 const stamp = (html) => html.replace(/<span data-version>[^<]*<\/span>/g, `<span data-version>${esc(version)}</span>`);
 for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.html'))) {
   const p = path.join(out, f);
-  let html = stamp(fs.readFileSync(p, 'utf8'));
+  let html = stamp(fs.readFileSync(p, 'utf8')).replace('<!-- SUPPORT -->', supportHtml());
   if (f === 'docs.html') {
     if (!html.includes('<!-- TOOLS -->')) throw new Error('docs.html lost its <!-- TOOLS --> marker');
     html = html.replace('<!-- TOOLS -->', toolsHtml());
   }
   fs.writeFileSync(p, html);
 }
-fs.writeFileSync(path.join(out, 'privacy.html'), stamp(privacyPage()));
+fs.writeFileSync(path.join(out, 'privacy.html'), stamp(privacyPage()).replace('<!-- SUPPORT -->', supportHtml()));
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 console.log(`Built _site/ for Brisktab ${version}: ${fs.readdirSync(out).filter((f) => f.endsWith('.html')).join(', ')}`);

@@ -1,6 +1,6 @@
 # Brisktab
 
-**Website and full docs: https://tjindl.github.io/antigravity-chrome-extension/**
+**Website and full docs: https://tjindl.github.io/brisktab/**
 
 A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that lets AI agents drive your real Chrome. It works with any MCP client and ships a ready-made plugin for **Google Antigravity**. Inspired by how *Claude in Chrome* works and engineered to fix its biggest real-world bottlenecks (round-trip latency, token bloat, MV3 handshake drops, Chrome restart friction, and rigid permissions).
 
@@ -150,6 +150,14 @@ The website lives in `site/`; `npm run site` builds it into `_site/`, and `.gith
 
 To release, run `npm run package:extension`. It builds the Chrome Web Store upload at `dist/brisktab-extension-<version>.zip` and fails if the extension and npm versions disagree. Store listing text and permission justifications are in [STORE_LISTING.md](STORE_LISTING.md), and the privacy policy is in [PRIVACY.md](PRIVACY.md).
 The browser tests need a Chromium build that honors `--load-extension` (branded Chrome 137+ does not). They use the newest Playwright "Chrome for Testing" install (`npx playwright install chromium`) or `$BRISKTAB_CHROME_BIN`, and skip if neither exists.
+
+<!--
+TODO(Tushar): once .github/FUNDING.yml has your Patreon and Buy Me a Coffee usernames, uncomment:
+
+## Support
+
+Brisktab is free and open source. If it saves you time, you can support its development with the Sponsor button at the top of this repository.
+-->
 
 ## License
 

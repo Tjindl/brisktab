@@ -1,0 +1,8 @@
+# Support links. GitHub shows them in the repo's "Sponsor" button, and scripts/build-site.mjs
+# shows them in the website footer. Both stay hidden while these lines are commented out.
+#
+# TODO(Tushar): once your pages exist, uncomment and replace with your usernames, the part after
+# patreon.com/ and buymeacoffee.com/ in your page addresses. Then push to main.
+#
+# patreon: YOUR_PATREON_USERNAME
+# buy_me_a_coffee: YOUR_BUYMEACOFFEE_USERNAME

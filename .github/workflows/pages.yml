@@ -9,6 +9,7 @@ on:
       - 'scripts/build-site.mjs'
       - 'server/tool-schemas.mjs'
       - 'PRIVACY.md'
+      - '.github/FUNDING.yml'
       - 'package.json'
       - 'extension/icons/**'
       - '.github/workflows/pages.yml'

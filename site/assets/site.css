@@ -198,6 +198,7 @@ main > section + section { border-top: 1px solid var(--rule); }
 .foot { border-top: 1px solid var(--rule); padding: 32px 0 48px; font-size: 14px; color: var(--muted); }
 .foot p { margin: 0 0 6px; max-width: none; }
 .foot .links a { margin-right: 16px; }
+.foot .support { color: var(--ink); margin-bottom: 12px; }
 
 /* ---- docs */
 .doc { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 56px; padding: 24px 0 80px; }

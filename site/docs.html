@@ -16,7 +16,7 @@
     <a href="docs.html" aria-current="page">Docs</a>
     <a href="docs.html#tools">Tools</a>
     <a href="privacy.html">Privacy</a>
-    <a href="https://github.com/Tjindl/antigravity-chrome-extension">GitHub</a>
+    <a href="https://github.com/Tjindl/brisktab">GitHub</a>
   </nav>
 </header>
 
@@ -78,7 +78,7 @@
     <div class="note"><p>Brisktab isn't on the Chrome Web Store yet, so you load it from the downloaded folder. That takes about a minute and works in regular Chrome.</p></div>
 
     <h3 id="step-code">1. Get the code and create your bridge token</h3>
-<pre><code>git clone https://github.com/Tjindl/antigravity-chrome-extension.git brisktab
+<pre><code>git clone https://github.com/Tjindl/brisktab.git
 cd brisktab
 npm run setup</code></pre>
     <p>Setup creates <code>~/.brisktab/bridge.json</code>, readable only by you, with a random token and the port. It prints the token. You'll paste it in step 3, and you can find it in that file again later.</p>
@@ -253,12 +253,13 @@ npm run setup</code></pre>
 npm run test:browser   # every tool, end to end, in a real Chromium with the extension loaded
 npm run bench          # median latency per tool
 npm run package:extension   # builds the Chrome Web Store zip in dist/</code></pre>
-    <p>The browser tests need a Chromium that accepts <code>--load-extension</code>; branded Chrome 137 and later ignores it. Install one with <code>npx playwright install chromium</code> or point <code>BRISKTAB_CHROME_BIN</code> at one. Contributions are welcome; see <a href="https://github.com/Tjindl/antigravity-chrome-extension/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+    <p>The browser tests need a Chromium that accepts <code>--load-extension</code>; branded Chrome 137 and later ignores it. Install one with <code>npx playwright install chromium</code> or point <code>BRISKTAB_CHROME_BIN</code> at one. Contributions are welcome; see <a href="https://github.com/Tjindl/brisktab/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
   </article>
 </div>
 
 <footer class="foot">
-  <p>Brisktab is open source under the <a href="https://github.com/Tjindl/antigravity-chrome-extension/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
+  <!-- SUPPORT -->
+  <p>Brisktab is open source under the <a href="https://github.com/Tjindl/brisktab/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
   <p>An independent project, not affiliated with, endorsed by or sponsored by Google or Anthropic. Chrome and Google Antigravity are trademarks of Google LLC.</p>
 </footer>
 </body>
