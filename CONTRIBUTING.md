@@ -17,6 +17,10 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 Open an issue with the steps to reproduce, what you expected, what happened, your OS, your Chrome version, and the output of `npm run doctor`.
 
+## Other ways to help
+
+Star the repository, tell people who might find Brisktab useful, or support its development on [Patreon](https://www.patreon.com/Brisktab) or [Buy Me a Coffee](https://www.buymeacoffee.com/brisktab).
+
 ## License
 
 Contributions are licensed under the [Apache License 2.0](LICENSE), with the additional grants in the [CLA](CLA.md).

@@ -32,6 +32,8 @@ Private by design: Brisktab talks only to a bridge on your own computer. No acco
 
 Setup guide and full docs: https://tjindl.github.io/brisktab/docs.html
 
+Brisktab is free and open source. If it saves you time, you can support it at https://www.patreon.com/Brisktab or https://www.buymeacoffee.com/brisktab
+
 **Images** (regenerate with `npm run store-assets`; they are real captures of the extension during a real task):
 
 | Field | File |

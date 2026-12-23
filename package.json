@@ -9,6 +9,10 @@
     "url": "git+https://github.com/Tjindl/brisktab.git"
   },
   "bugs": "https://github.com/Tjindl/brisktab/issues",
+  "funding": [
+    "https://www.patreon.com/Brisktab",
+    "https://www.buymeacoffee.com/brisktab"
+  ],
   "keywords": [
     "mcp",
     "model-context-protocol",
