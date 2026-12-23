@@ -8,6 +8,7 @@
 
 ### Fixed
 - `read_page` stops at 1,600 elements on huge pages and now says so, with how to narrow the read. Before, it stopped silently, even with a large `max_tokens`.
+- The MCP server reports its release version to clients instead of the bridge protocol version (1.0.0).
 
 ## 1.4.0 (first public release)
 

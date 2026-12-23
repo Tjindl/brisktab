@@ -1,10 +1,16 @@
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { TOOL_SCHEMAS } from './tool-schemas.mjs';
-import { ensureBridgeConfig, createId, PROTOCOL_VERSION } from './protocol.mjs';
+import { ensureBridgeConfig, createId } from './protocol.mjs';
 import { readFilesForUpload, saveGif } from './local-files.mjs';
+
+// PROTOCOL_VERSION is the daemon/extension wire version; clients should see the release.
+const PACKAGE_VERSION = JSON.parse(
+  fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')
+).version;
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DAEMON_SCRIPT = path.join(__dirname, 'bridge-daemon.mjs');
@@ -261,7 +267,7 @@ export class BrisktabMcpServer {
           },
           serverInfo: {
             name: 'brisktab',
-            version: PROTOCOL_VERSION,
+            version: PACKAGE_VERSION,
           },
         },
       });

@@ -68,6 +68,7 @@ test('End-to-End: MCP Stdio <-> BridgeDaemon IPC <-> Authenticated Extension Web
     // 1. MCP initialize & tools/list
     const initRes = await rpc('initialize', { protocolVersion: '2025-03-26' });
     assert.equal(initRes.result.serverInfo.name, 'brisktab');
+    assert.equal(initRes.result.serverInfo.version, JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
 
     const listRes = await rpc('tools/list');
     assert.equal(listRes.result.tools.length, TOOL_SCHEMAS.length);
