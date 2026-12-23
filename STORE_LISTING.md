@@ -24,7 +24,7 @@ Built for speed:
 Built for safety:
 • Three permission modes: Autopilot, Balanced, Strict
 • Allow and block lists for domains
-• Password fields are redacted
+• Password fields are masked in everything Brisktab reads from a page
 • Approve actions from the side panel or a notification
 • Kill Switch (Alt+Shift+P) stops all agent control instantly
 

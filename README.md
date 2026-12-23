@@ -70,7 +70,7 @@ This creates `~/.brisktab/bridge.json` (mode `0600`) with your local port (`1922
 1. Open `chrome://extensions` in Google Chrome (or Brave/Arc/Chromium).
 2. Enable **Developer mode** (top-right toggle).
 3. Click **Load unpacked** and select the [`extension/`](./extension) folder in this repository.
-4. Click the **Brisktab** icon → expand **Bridge Connection Settings** → paste your token from Step 1 → click **Save & Connect**.
+4. Click the **Brisktab** toolbar icon. Under **Connect Brisktab**, paste the token from step 1 and click **Connect**. The status line reads "Bridge running, no agent session open" once the bridge is up, and "Connected to your agent" while your agent is using it. Your agent starts the bridge automatically; `npm run daemon` starts it by hand.
 
 *(Optional — Native Messaging without pasting tokens)*:
 ```bash
