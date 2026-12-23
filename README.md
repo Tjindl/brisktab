@@ -1,5 +1,7 @@
 # Brisktab
 
+**Website and full docs: https://tjindl.github.io/antigravity-chrome-extension/**
+
 A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that lets AI agents drive your real Chrome. It works with any MCP client and ships a ready-made plugin for **Google Antigravity**. Inspired by how *Claude in Chrome* works and engineered to fix its biggest real-world bottlenecks (round-trip latency, token bloat, MV3 handshake drops, Chrome restart friction, and rigid permissions).
 
 ---
@@ -70,7 +72,7 @@ This creates `~/.brisktab/bridge.json` (mode `0600`) with your local port (`1922
 1. Open `chrome://extensions` in Google Chrome (or Brave/Arc/Chromium).
 2. Enable **Developer mode** (top-right toggle).
 3. Click **Load unpacked** and select the [`extension/`](./extension) folder in this repository.
-4. Click the **Brisktab** icon → expand **Bridge Connection Settings** → paste your token from Step 1 → click **Save & Connect**.
+4. Click the **Brisktab** toolbar icon. Under **Connect Brisktab**, paste the token from step 1 and click **Connect**. The status line reads "Bridge running, no agent session open" once the bridge is up, and "Connected to your agent" while your agent is using it. Your agent starts the bridge automatically; `npm run daemon` starts it by hand.
 
 *(Optional — Native Messaging without pasting tokens)*:
 ```bash
@@ -143,6 +145,8 @@ npm test               # unit tests
 npm run test:browser   # every tool end-to-end in a real Chromium with the extension loaded
 npm run bench          # latency benchmark
 ```
+
+The website lives in `site/`; `npm run site` builds it into `_site/`, and `.github/workflows/pages.yml` publishes it to GitHub Pages on every push to `main` that touches it. `npm run store-assets` regenerates the Chrome Web Store screenshots in `store/`.
 
 To release, run `npm run package:extension`. It builds the Chrome Web Store upload at `dist/brisktab-extension-<version>.zip` and fails if the extension and npm versions disagree. Store listing text and permission justifications are in [STORE_LISTING.md](STORE_LISTING.md), and the privacy policy is in [PRIVACY.md](PRIVACY.md).
 The browser tests need a Chromium build that honors `--load-extension` (branded Chrome 137+ does not). They use the newest Playwright "Chrome for Testing" install (`npx playwright install chromium`) or `$BRISKTAB_CHROME_BIN`, and skip if neither exists.

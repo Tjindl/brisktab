@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brisktab docs: install, connect and use</title>
+<meta name="description" content="Step-by-step setup for Brisktab, how to use the side panel and permission modes, every tool your agent can call, and troubleshooting." />
+<link rel="icon" href="assets/icon-128.png" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<a class="skip" href="#content">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="28" height="28" />Brisktab</a>
+  <nav aria-label="Site">
+    <a href="docs.html" aria-current="page">Docs</a>
+    <a href="docs.html#tools">Tools</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/Tjindl/antigravity-chrome-extension">GitHub</a>
+  </nav>
+</header>
+
+<div class="doc">
+  <nav class="toc" aria-label="On this page">
+    <ol>
+      <li><a href="#how">How it works</a></li>
+      <li><a href="#requirements">Requirements</a></li>
+      <li><a href="#install">Install</a>
+        <ol>
+          <li><a href="#step-code">1. Code and token</a></li>
+          <li><a href="#step-load">2. Load the extension</a></li>
+          <li><a href="#step-connect">3. Connect</a></li>
+          <li><a href="#agent">4. Add to your agent</a></li>
+          <li><a href="#step-check">5. Check it works</a></li>
+          <li><a href="#native">Optional: no token</a></li>
+        </ol>
+      </li>
+      <li><a href="#use">Using Brisktab</a>
+        <ol>
+          <li><a href="#panel">Side panel</a></li>
+          <li><a href="#modes">Permission modes</a></li>
+          <li><a href="#sites">Trusted and blocked sites</a></li>
+          <li><a href="#asks">Approvals</a></li>
+          <li><a href="#data">Browser data</a></li>
+        </ol>
+      </li>
+      <li><a href="#tips">Getting the most from your agent</a></li>
+      <li><a href="#tools">Tool reference</a></li>
+      <li><a href="#security">Privacy and security</a></li>
+      <li><a href="#troubleshooting">Troubleshooting</a></li>
+      <li><a href="#update">Update and uninstall</a></li>
+      <li><a href="#dev">Develop and test</a></li>
+    </ol>
+  </nav>
+
+  <article class="prose" id="content">
+    <h1>Brisktab docs</h1>
+    <p>Brisktab lets an AI agent on your computer use your real Chrome: the tabs, logins and cookies you already have. This page covers setup from scratch, everyday use, every tool the agent can call, and what to do when something goes wrong. It describes version <span data-version>1.4.0</span>.</p>
+
+    <h2 id="how">How it works</h2>
+    <p>Three pieces run on your computer, and nothing in between leaves it:</p>
+    <ol>
+      <li><b>The MCP server</b> (<code>bin/brisktab-mcp.mjs</code>). Your agent starts it and talks to it over MCP. It starts the bridge if it isn't running.</li>
+      <li><b>The bridge</b> (<code>server/bridge-daemon.mjs</code>). A small background process that listens only on <code>127.0.0.1</code>, port 19229 by default, and accepts the extension only if it presents your token. Several agent sessions can share it.</li>
+      <li><b>The Chrome extension.</b> It receives each tool call, checks it against your permission settings, runs it in the right tab and sends back the result.</li>
+    </ol>
+    <p>Brisktab has no dependencies: no <code>npm install</code>, nothing downloaded at run time.</p>
+
+    <h2 id="requirements">Requirements</h2>
+    <ul>
+      <li><b>Node.js 18 or newer.</b> Check with <code>node --version</code>.</li>
+      <li><b>A Chromium browser:</b> Chrome, Edge, Brave, Arc or Vivaldi.</li>
+      <li><b>macOS or Linux.</b> These are tested. On Windows the WebSocket connection is expected to work, but it is untested and the optional native messaging setup is not automated.</li>
+      <li><b>An MCP client</b>, such as Google Antigravity.</li>
+    </ul>
+
+    <h2 id="install">Install</h2>
+    <div class="note"><p>Brisktab isn't on the Chrome Web Store yet, so you load it from the downloaded folder. That takes about a minute and works in regular Chrome.</p></div>
+
+    <h3 id="step-code">1. Get the code and create your bridge token</h3>
+<pre><code>git clone https://github.com/Tjindl/antigravity-chrome-extension.git brisktab
+cd brisktab
+npm run setup</code></pre>
+    <p>Setup creates <code>~/.brisktab/bridge.json</code>, readable only by you, with a random token and the port. It prints the token. You'll paste it in step 3, and you can find it in that file again later.</p>
+    <p>Keep the folder where it is: Chrome and your agent run Brisktab from this folder. If you move it, repeat steps 2 and 4.</p>
+
+    <h3 id="step-load">2. Load the extension</h3>
+    <ol>
+      <li>Open <code>chrome://extensions</code> (in Edge: <code>edge://extensions</code>).</li>
+      <li>Turn on <b>Developer mode</b>, in the top-right corner.</li>
+      <li>Click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>brisktab</code>.</li>
+      <li>Pin it: click the puzzle-piece Extensions button in the toolbar, then the pin next to <b>Brisktab</b>.</li>
+    </ol>
+
+    <h3 id="step-connect">3. Connect the extension to the bridge</h3>
+    <ol>
+      <li>Click the Brisktab icon in the toolbar.</li>
+      <li>Under <b>Connect Brisktab</b>, paste the token and click <b>Connect</b>. If you changed the port, set it under <b>Port</b> first.</li>
+    </ol>
+    <p>The status line at the top tells you where you are:</p>
+    <table>
+      <thead><tr><th>Status</th><th>Meaning</th></tr></thead>
+      <tbody>
+        <tr><td>Not connected</td><td>The bridge isn't running, or the token is wrong. The popup says which; see <a href="#troubleshooting">Troubleshooting</a>.</td></tr>
+        <tr><td>Bridge running, no agent session open</td><td>Connected. Your agent hasn't started a session yet.</td></tr>
+        <tr><td>Connected to your agent</td><td>Ready. Your agent can use Chrome.</td></tr>
+        <tr><td>Paused</td><td>You pressed Stop. Nothing runs until you resume.</td></tr>
+      </tbody>
+    </table>
+    <p>Until an agent starts the bridge, the popup shows "Not connected". That's expected; run <code>npm run daemon</code> if you want to connect before step 4.</p>
+
+    <h3 id="agent">4. Add Brisktab to your agent</h3>
+    <p><b>Google Antigravity:</b> install the plugin. It adds the MCP server, rules that teach the agent to use Brisktab well, and a browser-automation skill.</p>
+<pre><code>node bin/brisktab-setup.mjs --install-plugin</code></pre>
+    <p>It installs to <code>~/.gemini/config/plugins/brisktab</code> with the paths for your machine already filled in. Restart Antigravity so it loads the plugin.</p>
+    <p><b>Antigravity without the plugin, or any other MCP client:</b> add one stdio server. Use the absolute path to your folder; <code>pwd</code> inside <code>brisktab</code> prints it.</p>
+<pre><code>{
+  "mcpServers": {
+    "brisktab": {
+      "command": "node",
+      "args": ["/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs"]
+    }
+  }
+}</code></pre>
+    <p>For Antigravity, that file is <code>~/.gemini/config/mcp_config.json</code>. Other clients have their own MCP settings file; the entry is the same.</p>
+
+    <h3 id="step-check">5. Check that it works</h3>
+<pre><code>npm run doctor</code></pre>
+    <p>Doctor prints your Node version, the config file, the bridge address, whether the bridge is running and how many browsers are connected to it, and whether the Antigravity plugin is installed. A stopped bridge is fine: your agent starts it on first use.</p>
+    <p>Then ask your agent: <b>“List my open Chrome tabs.”</b> The popup should change to "Connected to your agent" and the answer should list your tabs.</p>
+
+    <h3 id="native">Optional: connect without a token</h3>
+    <p>Chrome native messaging lets the extension reach the bridge without the token. Copy the extension's ID from its card on <code>chrome://extensions</code>, then run:</p>
+<pre><code>node bin/brisktab-setup.mjs --extension-id YOUR_32_CHARACTER_ID</code></pre>
+    <p>This registers the host for each installed browser it finds (Chrome, Chrome Canary, Chromium, Brave, Arc, Edge, Vivaldi). Restart the browser afterwards. Keep <b>Use native messaging when available</b> on in the side panel settings.</p>
+
+    <h2 id="use">Using Brisktab</h2>
+    <p>Ask your agent for things in plain language: “find the cheapest flight on this page”, “fill in this form with my details from notes.md”, “check my localhost app for console errors after clicking Save”. Tabs it opens go in a tab group named Brisktab (Brisktab 2 for a second agent session), so you can see what it touched.</p>
+
+    <h3 id="panel">The side panel</h3>
+    <p>Open it with <b>Show activity and settings</b> in the popup, or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>A</kbd>.</p>
+    <ul>
+      <li><b>Now:</b> what the agent is doing right now, such as “Clicking “Submit””, and on which tab. Click the tab to switch to it.</li>
+      <li><b>Stop agent</b> (<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd>, from anywhere in Chrome): blocks every agent action until you click <b>Resume agent</b>. The agent gets an error explaining it was paused.</li>
+      <li><b>Activity:</b> every action, newest first, in plain words, with how long it took. Failures say why. Click an entry for details. <b>Copy as Playwright</b> turns the session into a test script; <b>Clear</b> empties the list.</li>
+      <li><b>Settings:</b> the gear button. Everything below is set there.</li>
+    </ul>
+    <p>Change the shortcuts at <code>chrome://extensions/shortcuts</code>.</p>
+
+    <h3 id="modes">Permission modes</h3>
+    <p>Choose what the agent may do without asking, in the popup or in settings. The two use different labels for the same three modes.</p>
+    <table>
+      <thead><tr><th>In the popup</th><th>In settings</th><th>What it allows without asking</th></tr></thead>
+      <tbody>
+        <tr><td>Do everything</td><td>Everything</td><td>Clicks, types and navigates on its own. Use Stop or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> to take over. This is the default.</td></tr>
+        <tr><td>Act on trusted sites</td><td>Ask on unfamiliar sites</td><td>Reads anywhere. Asks before clicking or typing on sites that aren't in your trusted list.</td></tr>
+        <tr><td>Only read</td><td>Ask every time</td><td>Reads anywhere. Asks before every click, keystroke, navigation and script.</td></tr>
+      </tbody>
+    </table>
+    <p>Blocked sites and the Stop button apply in every mode. History searches always ask (see <a href="#data">Browser data</a>).</p>
+
+    <h3 id="sites">Trusted and blocked sites</h3>
+    <p>Add sites in settings. The agent can't act on a blocked site at all, though it can still navigate away from one. Patterns:</p>
+    <table>
+      <thead><tr><th>Pattern</th><th>Matches</th></tr></thead>
+      <tbody>
+        <tr><td><code>github.com</code></td><td>Exactly that host, on any port. Not <code>www.github.com</code>.</td></tr>
+        <tr><td><code>*.example.com</code></td><td><code>example.com</code> and every subdomain.</td></tr>
+        <tr><td><code>localhost</code></td><td>Your local dev servers, on any port.</td></tr>
+        <tr><td><code>https://app.example.com/admin*</code></td><td>Patterns with <code>://</code> match the whole URL; <code>*</code> matches anything.</td></tr>
+      </tbody>
+    </table>
+
+    <h3 id="asks">Approvals</h3>
+    <p>When the agent needs your OK, a card appears in the side panel:</p>
+    <ul>
+      <li><b>Allow once</b>: just this action.</li>
+      <li><b>Always allow on <i>site</i></b>: adds the site to your trusted list.</li>
+      <li><b>Deny</b>: the agent is told you declined.</li>
+    </ul>
+    <p>The agent waits up to 25 seconds, or 40 when Chrome also has to grant a permission. If the side panel is closed, a system notification appears, with Allow once and Deny buttons. The toolbar badge shows <b>?</b> while something is waiting.</p>
+
+    <h3 id="data">Browser data</h3>
+    <p>History, bookmarks and downloads are off after install. The first time the agent needs one, the approval card's <b>Allow</b> button brings up Chrome's own prompt for that permission. You can turn each on or off at any time in settings, under <b>Browser data</b>.</p>
+    <ul>
+      <li><b>Browsing history:</b> even with the permission on, you approve every search, and there is no “always allow”.</li>
+      <li><b>Bookmarks:</b> the agent can search titles and addresses, and sees which folder each is in.</li>
+      <li><b>Downloads:</b> the agent can list downloads, and wait for one to finish to get its file path.</li>
+    </ul>
+
+    <h2 id="tips">Getting the most from your agent</h2>
+    <p>The Antigravity plugin teaches the agent these habits. With another client, mention them in your prompt or rules.</p>
+    <ul>
+      <li><b>One call for a known flow.</b> <code>batch_actions</code> runs up to 25 steps and waits for the page to settle after each. A login or a three-field form is one call, not six.</li>
+      <li><b>Target by visible text.</b> Any action can use <code>target_text</code>, such as <code>"Send"</code> or <code>"Search"</code>, instead of first looking the element up. The result says what matched, and flags it when several elements match equally.</li>
+      <li><b>Real input for rich editors.</b> Chat apps and document editors (WhatsApp, Slack, Discord, Notion, Google Docs) ignore synthetic typing. Use <code>trusted: true</code> on the action, or once on the batch. Chrome shows a “started debugging this browser” bar while it's in use; Brisktab removes it 4 seconds after the last trusted action.</li>
+      <li><b>Read only what changed.</b> After the first <code>read_page</code>, use <code>diff: true</code>. On a page that barely changed that sends a fraction of the tokens.</li>
+      <li><b>Screenshots for visual questions.</b> <code>annotate: true</code> labels every clickable element; <code>region</code> zooms into a corner. Coordinates in a screenshot are the coordinates <code>click</code> takes.</li>
+      <li><b>Downloads.</b> After clicking a download link, call <code>downloads</code> with <code>action: "wait"</code> to get the file's path, then read the file.</li>
+    </ul>
+    <p>Here's a whole chat message, sent in one call:</p>
+<pre><code>batch_actions({
+  trusted: true,
+  actions: [
+    { action: "click", target_text: "Grace Hopper" },
+    { action: "type", target_text: "Type a message", text: "Hi!\nSee you at 5", press_enter: true }
+  ]
+})</code></pre>
+    <p>With <code>trusted: true</code>, a newline in <code>text</code> becomes a line break (Shift+Enter), so the message is sent only by <code>press_enter</code>.</p>
+
+    <h2 id="tools">Tool reference</h2>
+    <p>Every tool your agent can call, generated from the definitions the MCP server sends. Every tool that acts on a page also accepts <code>tab_id</code>; without it, the tool uses the active tab in the window you used last.</p>
+    <!-- TOOLS -->
+
+    <h2 id="security">Privacy and security</h2>
+    <ul>
+      <li><b>Local only.</b> The extension talks only to the bridge on your computer. The bridge listens only on <code>127.0.0.1</code> and requires your token. Brisktab has no servers, accounts or analytics.</li>
+      <li><b>Your agent sees what it reads.</b> Page content goes to the agent you connected, which may send it to its AI model provider under its own policy.</li>
+      <li><b>Passwords are masked</b> in page reads, searches and text extraction. <code>execute_js</code> runs the agent's own JavaScript in the page, as DevTools does, and can read anything the page can. The two stricter modes ask before any script runs.</li>
+      <li><b>No background access.</b> Brisktab adds nothing to pages until the agent acts on that tab.</li>
+    </ul>
+    <p>Read the full <a href="privacy.html">privacy policy</a>.</p>
+
+    <h2 id="troubleshooting">Troubleshooting</h2>
+    <h3>“The bridge isn't running. Start your agent (it starts the bridge) or run npm run daemon”</h3>
+    <p>Your agent starts the bridge the first time it calls a Brisktab tool. To start it yourself, run <code>npm run daemon</code> in the <code>brisktab</code> folder. To check it: <code>curl http://127.0.0.1:19229/health</code>.</p>
+    <h3>“The bridge rejected this token. Copy it again from ~/.brisktab/bridge.json”</h3>
+    <p>The token in the extension doesn't match the bridge's. Copy <code>token</code> from that file, then paste it in the popup or in settings under <b>Connection</b>. Running <code>npm run setup</code> again keeps your existing token.</p>
+    <h3>The agent doesn't have the Brisktab tools, or has old ones</h3>
+    <p>Restart your agent, or its MCP servers. Clients load the tool list when the server starts, so a running agent won't see a new install or update.</p>
+    <h3>“Approval required in Chrome Side Panel”</h3>
+    <p>An ask timed out after 25 seconds. Open the side panel so you see the next one, or choose a mode that asks less often.</p>
+    <h3>Chrome shows “started debugging this browser”</h3>
+    <p>That bar means an action used <code>trusted: true</code>, or the agent sent a DevTools command. Trusted input detaches 4 seconds after the last action. A session opened with <code>cdp_command</code> stays attached until the agent detaches it, or you click <b>Detach debugger</b> in settings under Troubleshooting.</p>
+    <h3>Typing does nothing in a chat app or editor</h3>
+    <p>Ask the agent to retry with <code>trusted: true</code>. Those editors only accept real keyboard input.</p>
+    <h3>The extension stopped responding</h3>
+    <p>In settings under Troubleshooting, click <b>Reload extension</b>, or reload it on <code>chrome://extensions</code>. Your settings and token are kept.</p>
+
+    <h2 id="update">Update and uninstall</h2>
+    <p><b>Update:</b> in the <code>brisktab</code> folder, run <code>git pull</code>. Click the reload button on Brisktab's card on <code>chrome://extensions</code>, run <code>node bin/brisktab-setup.mjs --install-plugin</code> again if you use the plugin, and restart your agent.</p>
+    <p><b>Uninstall:</b></p>
+    <ol>
+      <li>Remove Brisktab on <code>chrome://extensions</code>. This deletes its settings.</li>
+      <li>Remove the bridge config: <code>rm -rf ~/.brisktab</code>.</li>
+      <li>Remove the plugin: <code>rm -rf ~/.gemini/config/plugins/brisktab</code>, or delete the <code>brisktab</code> entry from your MCP settings.</li>
+      <li>If you set up native messaging, delete <code>com.brisktab.bridge.json</code> from each browser's <code>NativeMessagingHosts</code> folder.</li>
+      <li>Delete the <code>brisktab</code> folder.</li>
+    </ol>
+
+    <h2 id="dev">Develop and test</h2>
+<pre><code>npm test               # unit tests
+npm run test:browser   # every tool, end to end, in a real Chromium with the extension loaded
+npm run bench          # median latency per tool
+npm run package:extension   # builds the Chrome Web Store zip in dist/</code></pre>
+    <p>The browser tests need a Chromium that accepts <code>--load-extension</code>; branded Chrome 137 and later ignores it. Install one with <code>npx playwright install chromium</code> or point <code>BRISKTAB_CHROME_BIN</code> at one. Contributions are welcome; see <a href="https://github.com/Tjindl/antigravity-chrome-extension/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+  </article>
+</div>
+
+<footer class="foot">
+  <p>Brisktab is open source under the <a href="https://github.com/Tjindl/antigravity-chrome-extension/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
+  <p>An independent project, not affiliated with, endorsed by or sponsored by Google or Anthropic. Chrome and Google Antigravity are trademarks of Google LLC.</p>
+</footer>
+</body>
+</html>

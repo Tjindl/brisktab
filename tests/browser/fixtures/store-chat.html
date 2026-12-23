@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Messages</title>
+<!--
+  Styled chat page for the Chrome Web Store screenshots (scripts/store-assets.mjs). Like
+  chat.html, its composer accepts only trusted input, so the screenshots show a real trusted run.
+-->
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100vh; display: flex; font: 14px/1.45 system-ui, -apple-system, sans-serif; color: #1c2033; background: #fff; }
+  aside { width: 290px; border-right: 1px solid #e7e9f0; display: flex; flex-direction: column; }
+  .me { padding: 18px 18px 12px; font-weight: 700; font-size: 18px; }
+  .search { margin: 0 14px 10px; padding: 8px 12px; border-radius: 9px; background: #f1f2f7; color: #8a8fa8; }
+  .chat { display: flex; gap: 11px; align-items: center; padding: 10px 14px; cursor: pointer; }
+  .chat:hover { background: #f6f7fb; }
+  .chat.open { background: #eef0ff; }
+  .av { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-weight: 600; flex: none; }
+  .who { flex: 1; min-width: 0; }
+  .who b { display: block; font-weight: 600; }
+  .who span { color: #7b8099; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .t { color: #9a9fb5; font-size: 12px; align-self: flex-start; margin-top: 3px; }
+  main { flex: 1; display: flex; flex-direction: column; min-width: 0; background: #f7f8fc; }
+  header { display: flex; align-items: center; gap: 11px; padding: 12px 20px; background: #fff; border-bottom: 1px solid #e7e9f0; }
+  header b { font-size: 15px; }
+  header span { color: #7b8099; font-size: 12.5px; display: block; }
+  #messages { flex: 1; padding: 22px 24px; display: flex; flex-direction: column; justify-content: flex-end; gap: 8px; overflow: hidden; }
+  .msg { max-width: 62%; padding: 8px 12px; border-radius: 14px; background: #fff; border: 1px solid #e7e9f0; white-space: pre-wrap; }
+  .msg.mine { align-self: flex-end; background: #3b3be6; color: #fff; border-color: #3b3be6; border-bottom-right-radius: 4px; }
+  .msg:not(.mine) { border-bottom-left-radius: 4px; }
+  .day { align-self: center; color: #9a9fb5; font-size: 12px; margin: 6px 0; }
+  .bar { display: flex; gap: 10px; padding: 12px 20px 16px; background: #f7f8fc; }
+  #composer { flex: 1; min-height: 42px; padding: 10px 14px; border: 1px solid #dfe2ec; border-radius: 21px; background: #fff; white-space: pre-wrap; outline: none; }
+  #composer:empty::before { content: attr(aria-placeholder); color: #9a9fb5; }
+  .send { width: 42px; height: 42px; border-radius: 50%; border: 0; background: #3b3be6; color: #fff; font-size: 17px; }
+  .empty { margin: auto; color: #9a9fb5; }
+</style>
+</head>
+<body>
+  <aside>
+    <div class="me">Messages</div>
+    <div class="search">Search</div>
+    <div class="chat" role="button" tabindex="0" data-name="Grace Hopper"><div class="av" style="background:#7c5cf2">GH</div><div class="who"><b>Grace Hopper</b><span>Did the compiler build pass?</span></div><div class="t">9:41</div></div>
+    <div class="chat" role="button" tabindex="0" data-name="Ada Lovelace"><div class="av" style="background:#e0699a">AL</div><div class="who"><b>Ada Lovelace</b><span>Sending the notes on the engine</span></div><div class="t">Mon</div></div>
+    <div class="chat" role="button" tabindex="0" data-name="Design team"><div class="av" style="background:#2fa784">DT</div><div class="who"><b>Design team</b><span>Alan: new icons are in Figma</span></div><div class="t">Sun</div></div>
+    <div class="chat" role="button" tabindex="0" data-name="Alan Turing"><div class="av" style="background:#e0913a">AT</div><div class="who"><b>Alan Turing</b><span>Tea on Thursday?</span></div><div class="t">Fri</div></div>
+  </aside>
+  <main>
+    <header><div class="av" style="background:#9aa0b8" id="headAv">?</div><div><b id="open">Pick a chat</b><span id="sub">&nbsp;</span></div></header>
+    <div id="messages"><div class="empty">Choose a conversation</div></div>
+    <div class="bar">
+      <div id="composer" contenteditable="true" role="textbox" aria-placeholder="Type a message"></div>
+      <button class="send" aria-label="Send">➤</button>
+    </div>
+  </main>
+  <script>
+    const msgs = document.getElementById('messages');
+    for (const c of document.querySelectorAll('.chat')) {
+      c.onclick = () => {
+        document.querySelectorAll('.chat').forEach((x) => x.classList.toggle('open', x === c));
+        document.getElementById('open').textContent = c.dataset.name;
+        document.getElementById('sub').textContent = 'online';
+        const av = document.getElementById('headAv');
+        av.textContent = c.querySelector('.av').textContent;
+        av.style.background = c.querySelector('.av').style.background;
+        msgs.innerHTML = '<div class="day">Today</div><div class="msg">' + c.querySelector('.who span').textContent + '</div>';
+      };
+    }
+    // The editor owns its text and accepts only trusted input, like WhatsApp's or Slack's.
+    const ed = document.getElementById('composer');
+    let model = '';
+    const render = () => {
+      ed.textContent = model;
+      const r = document.createRange();
+      r.selectNodeContents(ed);
+      r.collapse(false);
+      getSelection().removeAllRanges();
+      getSelection().addRange(r);
+    };
+    ed.addEventListener('beforeinput', (e) => {
+      e.preventDefault();
+      if (!e.isTrusted) return;
+      if (e.inputType === 'insertText') model += e.data || '';
+      else if (e.inputType === 'insertLineBreak' || e.inputType === 'insertParagraph') model += '\n';
+      else if (e.inputType.startsWith('delete')) model = getSelection().toString().length >= model.length ? '' : model.slice(0, -1);
+      render();
+    });
+    ed.addEventListener('keydown', (e) => {
+      if (!e.isTrusted || e.keyCode !== 13 || e.shiftKey) return;
+      e.preventDefault();
+      if (model) {
+        const m = document.createElement('div');
+        m.className = 'msg mine';
+        m.textContent = model;
+        msgs.append(m);
+      }
+      model = '';
+      render();
+    });
+    new MutationObserver(() => { if (ed.textContent !== model) render(); }).observe(ed, { childList: true, characterData: true, subtree: true });
+  </script>
+</body>
+</html>

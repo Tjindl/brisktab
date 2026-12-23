@@ -195,7 +195,7 @@ async function main() {
   console.log(`1. Load Unpacked Extension in Chrome:`);
   console.log(`   chrome://extensions -> Enable Developer Mode -> Load unpacked ->`);
   console.log(`   ${EXT_DIR}\n`);
-  console.log(`2. Instant Zero-Restart Connection (paste into Extension Popup -> Bridge Settings):`);
+  console.log(`2. Click the Brisktab toolbar icon, paste this token under "Connect Brisktab", and click Connect:`);
   console.log(`   Port:  ${cfg.wsPort}`);
   console.log(`   Token: ${cfg.token}\n`);
   console.log(`3. Optional Native Messaging (auto-connects without token):`);

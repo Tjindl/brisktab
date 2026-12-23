@@ -106,3 +106,26 @@ test('debugger auto-detaches after trusted input goes idle; cdp_command sessions
   await h.call('cdp_command', { tab_id: tabId, method: 'Runtime.evaluate', params: { expression: '1' }, detach_after: true });
   assert.equal(await debuggerAttached(), false);
 });
+
+test('trusted input works in a background tab and gives the window back to the user', { skip }, async () => {
+  const user = await h.call('tab_create', { url: `${h.baseUrl}/index.html?user` });
+  const agent = await h.call('tab_create', { url: `${h.baseUrl}/chat.html`, active: false });
+  const t0 = performance.now();
+  const res = await h.call('batch_actions', {
+    tab_id: agent.tabId,
+    trusted: true,
+    return_snapshot: 'none',
+    actions: [
+      { action: 'click', target_text: 'Grace Hopper' },
+      { action: 'type', target_text: 'Type a message', text: 'From the background', press_enter: true },
+    ],
+  });
+  const ms = performance.now() - t0;
+  assert.equal(res.completedSteps, 2, res.text);
+  const sent = (await h.call('execute_js', { tab_id: agent.tabId, code: 'document.querySelector("#messages").textContent' })).value;
+  assert.equal(sent, '[Grace Hopper] From the background\n');
+  assert.ok(ms < 2000, `took ${ms.toFixed(0)}ms`);
+  const tabs = await h.call('tabs_list');
+  assert.equal(tabs.tabs.find((t) => t.active)?.id, user.tabId, "user's tab is in front again");
+  await h.call('tab_close', { tab_ids: [user.tabId, agent.tabId] });
+});

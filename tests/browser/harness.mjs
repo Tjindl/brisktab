@@ -143,8 +143,10 @@ function serveFixtures() {
  * @param {object} opts
  * @param {boolean} [opts.grantOptional] Load a copy of the extension with its optional permissions
  *   (history, bookmarks, downloads) already granted. Tests can't click Chrome's permission dialog.
+ * @param {(fixturePort: number) => string[]} [opts.extraArgs] More Chromium flags, given the fixture
+ *   server's port (used by scripts/store-assets.mjs to serve fixtures under a real-looking host).
  */
-export async function launchHarness({ headless = true, deviceScaleFactor = 0, grantOptional = false } = {}) {
+export async function launchHarness({ headless = true, deviceScaleFactor = 0, grantOptional = false, extraArgs = () => [] } = {}) {
   const chromeBin = findChromium();
   if (!chromeBin) throw new Error('No Chromium found. Set BRISKTAB_CHROME_BIN or run `npx playwright install chromium`.');
 
@@ -179,6 +181,7 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
       '--no-default-browser-check',
       '--disable-features=DisableLoadExtensionCommandLineSwitch',
       '--window-size=1280,800',
+      ...extraArgs(fixtures.address().port),
       ...(deviceScaleFactor ? [`--force-device-scale-factor=${deviceScaleFactor}`] : []),
       'about:blank',
     ],

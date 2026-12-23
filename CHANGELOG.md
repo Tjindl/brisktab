@@ -1,0 +1,29 @@
+# Changelog
+
+## 1.4.0 (first public release)
+
+The first release under the Brisktab name.
+
+### Added
+- **Text targeting.** Every action, and every `batch_actions` step, accepts `target_text` (a visible label, placeholder or name) instead of a ref, so a known flow needs no lookup turn. Results report what matched and flag equal matches.
+- **Real input for rich editors.** `trusted: true` works on a whole batch, types newlines as Shift+Enter, clears fields properly, and sends real key codes. The debugger detaches by itself 4 seconds after the last trusted action.
+- **Browser data tools.** `history_search` (approved per search, in every mode), `bookmarks_search`, and `downloads` (list, or wait for a download and get its file path). Each uses an optional permission granted on first use, and can be turned off under Settings → Browser data.
+- **New tools:** `drag`, `upload_file`, `record_gif`, `list_browsers`, `select_browser`. Screenshot `region` zoom, triple-click, key `repeat`, `wait_for` `ms`, scrolling the container under a point, and `read_page` scoped to a `ref`.
+- **Approval notifications** when the side panel is closed, with Allow and Deny buttons.
+- A redesigned side panel and popup, a website with full docs, and Chrome Web Store assets.
+
+### Faster
+- Actions return as soon as the page settles instead of after fixed sleeps: click 137 → 56 ms, screenshot 82 → 22 ms, navigate 170 → 96 ms (medians, `npm run bench`).
+
+### Fixed
+- Trusted input in a background tab hung and then failed with "Detached while handling command". The tab is now shown for the action and the user's tab is given back afterwards.
+- `downloads` wait missed a download that had already started.
+- Page errors reached the agent as a generic failure instead of the real message.
+- Navigating back failed on pages the agent opened.
+- `localhost:3000` without a scheme failed to open.
+- Submitting a form hung for 10 seconds.
+- The bridge crashed when Chrome dropped a connection.
+- Back-to-back screenshots hit Chrome's capture limit.
+- Page fetches were delayed until their whole response body arrived, which broke streaming.
+- A wrong token was reported as "bridge offline".
+- Screenshots of a background tab left it in front.

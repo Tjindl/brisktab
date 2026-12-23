@@ -3,6 +3,12 @@
   "version": "1.4.0",
   "description": "High-performance Chrome MV3 extension + zero-dependency MCP bridge for AI agents (any MCP client, with a ready-made Google Antigravity plugin) with incremental snapshot diffing, batch actions, Shadow DOM piercing, Set-of-Marks screenshots, and granular permissions.",
   "author": "Tushar Jindal",
+  "homepage": "https://tjindl.github.io/antigravity-chrome-extension/",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Tjindl/antigravity-chrome-extension.git"
+  },
+  "bugs": "https://github.com/Tjindl/antigravity-chrome-extension/issues",
   "keywords": [
     "mcp",
     "model-context-protocol",
@@ -37,6 +43,8 @@
     "test": "node --test ./tests/*.test.mjs",
     "test:browser": "node --test --test-concurrency=1 ./tests/browser/*.e2e.mjs",
     "bench": "node ./scripts/bench-browser.mjs",
-    "package:extension": "node ./scripts/package-extension.mjs"
+    "package:extension": "node ./scripts/package-extension.mjs",
+    "site": "node ./scripts/build-site.mjs",
+    "store-assets": "node ./scripts/store-assets.mjs"
   }
 }

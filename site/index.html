@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brisktab: let your AI agent use your real Chrome</title>
+<meta name="description" content="Brisktab is a Chrome extension and local MCP bridge. Your AI agent reads pages, clicks, types and fills forms in the Chrome you're already signed into, while you watch and can stop it at any time." />
+<meta property="og:title" content="Brisktab" />
+<meta property="og:description" content="Let your AI agent use the Chrome you're already signed into. Local, fast, and you can stop it at any time." />
+<meta property="og:image" content="assets/og.png" />
+<link rel="icon" href="assets/icon-128.png" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="28" height="28" />Brisktab</a>
+  <nav aria-label="Site">
+    <a href="docs.html">Docs</a>
+    <a href="docs.html#tools">Tools</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/Tjindl/antigravity-chrome-extension">GitHub</a>
+  </nav>
+</header>
+
+<main id="main">
+  <section class="hero">
+    <div class="hero-text">
+      <h1>Let your AI agent use the Chrome you're already signed into.</h1>
+      <p class="lede">Brisktab is a Chrome extension and a small local bridge. Your agent reads pages, clicks, types and fills forms in your own browser, often a whole task in one call. You watch every step in the side panel and can stop it with one key.</p>
+      <div class="cta">
+        <a class="btn primary" href="docs.html#install">Install Brisktab</a>
+        <a class="btn" href="docs.html">Read the docs</a>
+      </div>
+      <p class="fine">Works with Google Antigravity out of the box, and with any MCP client. Free and open source under Apache 2.0. Version <span data-version>1.4.0</span>.</p>
+    </div>
+
+    <figure class="demo" id="demo" aria-label="Replay: the agent sends one call that opens a chat with Grace Hopper, types a two-line message and sends it.">
+      <div class="demo-call">
+        <div class="demo-label">Your agent sends one call</div>
+<pre><code><span class="k">batch_actions</span>({
+  <span class="p">trusted</span>: <span class="v">true</span>,
+  <span class="p">actions</span>: [{
+    <span class="p">action</span>: <span class="s">"click"</span>,
+    <span class="p">target_text</span>: <span class="s">"Grace Hopper"</span>
+  }, {
+    <span class="p">action</span>: <span class="s">"type"</span>,
+    <span class="p">target_text</span>: <span class="s">"Type a message"</span>,
+    <span class="p">text</span>: <span class="s">"Hi!\nSee you at 5"</span>,
+    <span class="p">press_enter</span>: <span class="v">true</span>
+  }]
+})</code></pre>
+      </div>
+      <div class="demo-browser" aria-hidden="true">
+        <div class="chrome-bar"><span></span><span></span><span></span><div class="url">chat.example.com</div></div>
+        <div class="chat">
+          <ul class="chat-list">
+            <li>Ada Lovelace</li>
+            <li data-step="open">Grace Hopper</li>
+            <li>Alan Turing</li>
+          </ul>
+          <div class="chat-main">
+            <div class="chat-title" data-title>Pick a chat</div>
+            <div class="bubbles" data-bubbles></div>
+            <div class="composer" data-composer><span class="ph">Type a message</span></div>
+          </div>
+        </div>
+        <div class="panel-now">
+          <span class="pulse"></span>
+          <span data-now>Waiting for your agent</span>
+          <span class="stop">Stop agent</span>
+        </div>
+      </div>
+      <figcaption>
+        <span data-result>The real run took 200 ms in our tests. It's slowed down here so you can follow it.</span>
+        <button class="replay" type="button" data-replay>Replay</button>
+      </figcaption>
+    </figure>
+  </section>
+
+  <section class="band" aria-labelledby="speed">
+    <div class="split">
+      <div>
+        <h2 id="speed">Fast where agents wait</h2>
+        <p>Every action returns as soon as the page has settled: the DOM has been quiet for 50 ms and the requests the action started have finished. The agent doesn't sleep blindly, and the next read sees the result.</p>
+        <p>Page reads send only what changed since the last read, and a known flow runs as a single <code>batch_actions</code> call instead of a turn per click.</p>
+      </div>
+      <table class="numbers">
+        <caption>Median time per call, measured with <code>npm run bench</code> on a local page</caption>
+        <tbody>
+          <tr><th scope="row">Read the page</th><td>1 ms</td></tr>
+          <tr><th scope="row">Screenshot</th><td>22 ms</td></tr>
+          <tr><th scope="row">Click, including settle</th><td>56 ms</td></tr>
+          <tr><th scope="row">Navigate, same site</th><td>96 ms</td></tr>
+          <tr><th scope="row">Four steps in one batch</th><td>113 ms</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section aria-labelledby="can">
+    <h2 id="can">What your agent can do</h2>
+    <p class="intro">30 tools, grouped the way you'd describe the job. The <a href="docs.html#tools">tool reference</a> lists every parameter.</p>
+    <dl class="caps">
+      <div><dt>Read any page</dt><dd>A compact list of what's on screen and clickable, including inside Shadow DOM and same-origin frames. Later reads send only the changes. Clean text extraction, and several tabs at once.</dd></div>
+      <div><dt>Act like a person</dt><dd>Click, type, pick options, press keys, scroll, drag and drop, and upload files from disk. Target elements by their visible label (“Send”), no lookup step needed.</dd></div>
+      <div><dt>Work in rich editors</dt><dd>With <code>trusted: true</code>, input arrives as real keyboard and mouse events, so chat apps and editors like WhatsApp, Slack and Notion accept it. The debugger detaches by itself 4 seconds later.</dd></div>
+      <div><dt>See the screen</dt><dd>Screenshots in page coordinates, close-ups of a region, and numbered labels on every clickable element.</dd></div>
+      <div><dt>Debug your web app</dt><dd>Console messages, network requests with status and timing, page scripts, and raw DevTools protocol commands when you need them.</dd></div>
+      <div><dt>Use your browser's memory</dt><dd>Search history and bookmarks, and wait for a download to finish and get its file path. Each is off until you allow it.</dd></div>
+      <div><dt>Show its work</dt><dd>Record a GIF of the task with clicks marked, or copy the session as a Playwright test.</dd></div>
+      <div><dt>Juggle tabs and browsers</dt><dd>Each agent session gets its own tab group. If Chrome and Brave are both connected, the agent can be pointed at one.</dd></div>
+    </dl>
+  </section>
+
+  <section class="band" aria-labelledby="control">
+    <h2 id="control">You stay in control</h2>
+    <div class="control">
+      <div class="modes" role="img" aria-label="The three permission modes in the Brisktab popup">
+        <div class="modes-title">Without asking, the agent can</div>
+        <div class="seg"><span class="on">Do everything</span><span>Act on trusted sites</span><span>Only read</span></div>
+        <div class="ask-mock">
+          <strong>Allow the agent to click “Pay now”?</strong>
+          <span>On shop.example.com.</span>
+          <span class="ask-btns"><span class="b primary">Allow once</span><span class="b">Always allow on shop.example.com</span><span class="b">Deny</span></span>
+        </div>
+      </div>
+      <ul class="points">
+        <li><strong>Stop it instantly.</strong> The Stop button or <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>P</kbd> blocks every agent action until you resume.</li>
+        <li><strong>Choose how much it asks.</strong> Three modes, plus lists of trusted and blocked sites. When it needs you, the ask appears in the side panel, or as a notification if the panel is closed.</li>
+        <li><strong>History needs your OK every time.</strong> Bookmarks and downloads stay off until you grant them, and you can take any of them back in settings.</li>
+        <li><strong>Passwords stay masked</strong> in page reads, searches and text extraction. A script the agent runs can still read them, as DevTools can, so the two stricter modes ask before any script runs.</li>
+        <li><strong>Nothing leaves your computer through Brisktab.</strong> It talks only to the bridge on your own machine. No accounts, servers or analytics. <a href="privacy.html">Privacy policy</a></li>
+      </ul>
+    </div>
+  </section>
+
+  <section aria-labelledby="setup">
+    <h2 id="setup">Set up in four steps</h2>
+    <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi. Brisktab has no dependencies to install.</p>
+    <ol class="steps">
+      <li>
+        <h3>Get the code and create your token</h3>
+<pre><code>git clone https://github.com/Tjindl/antigravity-chrome-extension.git brisktab
+cd brisktab
+npm run setup</code></pre>
+        <p>Setup prints a bridge token. Keep that terminal open.</p>
+      </li>
+      <li>
+        <h3>Load the extension</h3>
+        <p>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>brisktab</code>.</p>
+      </li>
+      <li>
+        <h3>Connect</h3>
+        <p>Click the Brisktab icon in the toolbar. Under <b>Connect Brisktab</b>, paste the token and click <b>Connect</b>.</p>
+      </li>
+      <li>
+        <h3>Add it to your agent</h3>
+<pre><code>node bin/brisktab-setup.mjs --install-plugin</code></pre>
+        <p>That installs the Antigravity plugin. For other MCP clients, <a href="docs.html#agent">add one server entry</a>. Then ask your agent: “List my open Chrome tabs.”</p>
+      </li>
+    </ol>
+    <p><a class="btn" href="docs.html#install">Full instructions and troubleshooting</a></p>
+  </section>
+</main>
+
+<footer class="foot">
+  <p>Brisktab is open source under the <a href="https://github.com/Tjindl/antigravity-chrome-extension/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
+  <p>An independent project, not affiliated with, endorsed by or sponsored by Google or Anthropic. Chrome and Google Antigravity are trademarks of Google LLC.</p>
+  <p class="links"><a href="docs.html">Docs</a> <a href="privacy.html">Privacy</a> <a href="https://github.com/Tjindl/antigravity-chrome-extension/issues">Report a problem</a></p>
+</footer>
+<script src="assets/demo.js" defer></script>
+</body>
+</html>

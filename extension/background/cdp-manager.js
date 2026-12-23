@@ -45,6 +45,12 @@ export class CdpManager {
     return chrome.debugger.sendCommand({ tabId }, method, params);
   }
 
+  /** A trusted command is about to run: never auto-detach under it (touch() restarts the countdown). */
+  hold(tabId) {
+    clearTimeout(this.idleTimers.get(tabId));
+    this.idleTimers.delete(tabId);
+  }
+
   /** Mark trusted-input activity: (re)starts the idle countdown to auto-detach. */
   touch(tabId) {
     if (this.sticky.has(tabId) || !this.attachedTabs.has(tabId)) return;

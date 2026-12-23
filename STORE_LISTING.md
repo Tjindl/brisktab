@@ -24,7 +24,7 @@ Built for speed:
 Built for safety:
 • Three permission modes: Autopilot, Balanced, Strict
 • Allow and block lists for domains
-• Password fields are redacted
+• Password fields are masked in everything Brisktab reads from a page
 • Approve actions from the side panel or a notification
 • Kill Switch (Alt+Shift+P) stops all agent control instantly
 
@@ -32,7 +32,19 @@ Private by design: Brisktab talks only to a bridge on your own computer. No acco
 
 Setup takes under a minute: see the README in the Brisktab repository.
 
-**Assets you still need:** at least one 1280×800 screenshot (the side panel during a task works well) and a 440×280 promo tile. The 128×128 icon is `extension/icons/icon-128.png`.
+**Images** (regenerate with `npm run store-assets`; they are real captures of the extension during a real task):
+
+| Field | File |
+|---|---|
+| Store icon, 128×128 | `extension/icons/icon-128.png` |
+| Screenshot 1, 1280×800 | `store/screenshot-1-activity.png`: the side panel after the agent sent a chat message |
+| Screenshot 2, 1280×800 | `store/screenshot-2-approval.png`: an approval request in the strictest mode |
+| Screenshot 3, 1280×800 | `store/screenshot-3-settings.png`: permission modes and site lists |
+| Small promo tile, 440×280 | `store/promo-small.png` |
+
+**Website:** https://tjindl.github.io/antigravity-chrome-extension/
+
+**Support URL:** https://github.com/Tjindl/antigravity-chrome-extension/issues
 
 ## Privacy practices tab
 
@@ -62,4 +74,4 @@ Lets an AI agent that the user runs on their own computer read and operate web p
 
 **Data usage:** Check *Website content*, *Web history* and *User activity*. Certify that data is not sold, not used for purposes unrelated to the single purpose, and not used for creditworthiness or lending.
 
-**Privacy policy URL:** the public URL of `PRIVACY.md` once the repository is public.
+**Privacy policy URL:** https://tjindl.github.io/antigravity-chrome-extension/privacy.html (built from `PRIVACY.md` by the website workflow).
