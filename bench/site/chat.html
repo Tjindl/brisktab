@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Messages</title><link rel="stylesheet" href="/base.css"><script src="/report.js"></script>
+<style>.app{display:grid;grid-template-columns:220px 1fr;height:520px;background:#fff;border:1px solid #dde1ea;border-radius:10px;overflow:hidden}
+.list{border-right:1px solid #dde1ea}.chat{padding:12px 14px;cursor:pointer;border-bottom:1px solid #f0f1f5}.chat[aria-selected=true]{background:#eef0fb}
+.pane{display:flex;flex-direction:column}.msgs{flex:1;padding:14px;overflow:auto}.msg{background:#e8f5e9;padding:6px 10px;border-radius:8px;margin:6px 0;max-width:70%;margin-left:auto;white-space:pre-wrap}
+.composer{border-top:1px solid #dde1ea;padding:10px;display:flex;gap:8px}.ed{flex:1;min-height:22px;padding:8px 10px;border:1px solid #c4c9d6;border-radius:18px;outline:none}.ed:empty::before{content:attr(data-placeholder);color:#8a90a0}
+#head{padding:12px 14px;border-bottom:1px solid #dde1ea;font-weight:600}</style></head>
+<body><main><h1>Messages</h1><div class="app">
+<div class="list" role="listbox" aria-label="Chats">
+<div class="chat" role="option" aria-selected="false">Ada</div><div class="chat" role="option" aria-selected="false">Grace</div><div class="chat" role="option" aria-selected="false">Linus</div><div class="chat" role="option" aria-selected="false">Margaret</div></div>
+<div class="pane"><div id="head">Select a chat</div><div class="msgs" id="msgs"></div>
+<div class="composer"><div id="ed" class="ed" contenteditable="true" role="textbox" aria-label="Type a message" data-placeholder="Type a message"></div><button id="send" aria-label="Send">Send</button></div></div></div>
+<p style="color:#6b7280;font-size:13px">Like many chat apps, this editor only accepts real keyboard input.</p></main>
+<script>
+let current=null, model='';
+for(const c of document.querySelectorAll('.chat'))c.onclick=()=>{document.querySelectorAll('.chat').forEach(x=>x.setAttribute('aria-selected','false'));c.setAttribute('aria-selected','true');current=c.textContent;head.textContent=current;msgs.innerHTML='';model='';ed.textContent=''};
+const render=()=>{ed.textContent=model;const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r)};
+ed.addEventListener('beforeinput',(e)=>{e.preventDefault();if(!e.isTrusted)return;
+ if(e.inputType==='insertText')model+=e.data||'';else if(e.inputType==='insertLineBreak'||e.inputType==='insertParagraph')model+='\n';
+ else if(e.inputType.startsWith('delete'))model=getSelection().toString().length>=model.length?'':model.slice(0,-1);render()});
+ed.addEventListener('paste',(e)=>e.preventDefault());
+const doSend=()=>{if(!current||!model.trim())return;const m=document.createElement('div');m.className='msg';m.textContent=model;msgs.append(m);report('chat','send',{to:current,text:model});model='';render()};
+ed.addEventListener('keydown',(e)=>{if(!e.isTrusted||e.key!=='Enter'||e.shiftKey)return;e.preventDefault();doSend()});
+send.addEventListener('click',(e)=>{if(e.isTrusted)doSend()});
+</script></body></html>

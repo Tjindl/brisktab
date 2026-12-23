@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Cart · Trailhead outfitters</title><link rel="stylesheet" href="/base.css"><script src="shop.js"></script></head>
+<body><main><nav><a href="/shop/">Shop</a><a href="/shop/cart.html">Cart (<span id="cart-count">0</span>)</a></nav><h1>Your cart</h1>
+<table id="lines"></table>
+<p><label for="coupon" style="display:inline">Coupon</label> <input id="coupon" size="12"> <button id="apply" class="secondary">Apply</button> <span id="cmsg" role="status"></span></p>
+<p><strong>Total: <span id="total"></span></strong></p><p><a class="btn" href="checkout.html" id="checkout">Checkout</a></p></main>
+<script>
+function render(){const c=cart.get();lines.innerHTML='<tr><th>Item</th><th>Size</th><th>Qty</th><th>Price</th><th></th></tr>';
+for(const l of c){const tr=document.createElement('tr');tr.innerHTML=`<td>${l.name}</td><td>${l.size??'–'}</td><td><input type="number" min="1" value="${l.qty}" style="width:60px" aria-label="Quantity for ${l.name}"></td><td>$${l.price*l.qty}</td><td><button class="secondary">Remove</button></td>`;
+tr.querySelector('input').onchange=(e)=>{l.qty=Math.max(1,parseInt(e.target.value)||1);cart.set(c);render()};
+tr.querySelector('button').onclick=()=>{cart.set(c.filter(x=>x!==l));render()};lines.append(tr)}
+const sum=c.reduce((n,l)=>n+l.price*l.qty,0);const off=localStorage.getItem('coupon')==='WINTER10'?0.9:1;total.textContent='$'+(sum*off).toFixed(2)+(off<1?' (10% off)':'')}
+apply.onclick=()=>{if(coupon.value.trim().toUpperCase()==='WINTER10'){localStorage.setItem('coupon','WINTER10');cmsg.textContent='Coupon applied.'}else cmsg.textContent='That coupon is not valid.';render()};
+render();
+</script></body></html>

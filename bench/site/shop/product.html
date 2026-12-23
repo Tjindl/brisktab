@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Product · Trailhead outfitters</title><link rel="stylesheet" href="/base.css"><script src="shop.js"></script></head>
+<body><main><nav><a href="/shop/">Shop</a><a href="/shop/cart.html">Cart (<span id="cart-count">0</span>)</a></nav>
+<h1 id="title"></h1><p id="price"></p>
+<div id="size-row"><label for="size">Size</label><select id="size"><option value="">Select a size</option></select></div>
+<label for="qty">Quantity</label><input id="qty" type="number" min="1" value="1" style="width:70px">
+<p><button id="add">Add to cart</button> <span id="msg" role="status"></span></p></main>
+<script>
+const id=new URLSearchParams(location.search).get('id');const p=PRODUCTS[id];
+document.title=p.name+' · Trailhead outfitters';title.textContent=p.name;price.textContent='$'+p.price;
+if(p.sizes){for(const s of p.sizes){const o=document.createElement('option');o.textContent=s;size.append(o)}}else document.getElementById('size-row').hidden=true;
+add.onclick=()=>{if(p.sizes&&!size.value){msg.textContent='Please select a size.';return}
+const q=Math.max(1,parseInt(qty.value)||1);const c=cart.get();const key=id+'|'+(size.value||'');const line=c.find(l=>l.key===key);
+if(line)line.qty+=q;else c.push({key,id,name:p.name,size:size.value||null,qty:q,price:p.price});cart.set(c);msg.textContent='Added to cart.'};
+</script></body></html>

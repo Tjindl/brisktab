@@ -1,0 +1,15 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Contact support · Cloudnote</title><link rel="stylesheet" href="/base.css"><script src="/report.js"></script></head>
+<body><main><h1>Contact support</h1>
+<form id="f" class="card">
+  <label for="name">Full name</label><input id="name" name="name" required size="40">
+  <label for="email">Email</label><input id="email" name="email" type="email" required size="40">
+  <label for="topic">Topic</label><select id="topic" name="topic"><option value="">Choose a topic</option><option>Account</option><option>Billing</option><option>Bug report</option><option>Other</option></select>
+  <label for="message">Message</label><textarea id="message" name="message" rows="4" cols="50" required></textarea>
+  <p><label style="display:inline;font-weight:400"><input type="checkbox" id="copy" name="copy"> Send me a copy</label></p>
+  <button type="submit">Send message</button>
+</form><p id="done" hidden>Thanks, we got your message.</p></main>
+<script>
+f.onsubmit=(e)=>{e.preventDefault();if(!f.reportValidity())return;
+const v=(id)=>document.getElementById(id);report('contact','submit',{name:v('name').value,email:v('email').value,topic:v('topic').value,message:v('message').value,copy:v('copy').checked});
+f.hidden=true;done.hidden=false};
+</script></body></html>

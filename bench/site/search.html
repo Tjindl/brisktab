@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Search · Deskgear</title><link rel="stylesheet" href="/base.css"></head>
+<body><main><h1>Deskgear store</h1>
+<form id="f" role="search"><input id="q" name="q" placeholder="Search products" aria-label="Search products" size="40"> <button>Search</button></form>
+<p id="count" aria-live="polite"></p><ul id="results"></ul></main>
+<script>
+f.onsubmit=async(e)=>{e.preventDefault();count.textContent='Searching…';results.innerHTML='';
+const hits=await (await fetch('/api/search?q='+encodeURIComponent(q.value))).json();
+count.textContent=hits.length+(hits.length===1?' result':' results')+' for “'+q.value+'”';
+for(const h of hits){const li=document.createElement('li');li.textContent=h;results.append(li)}};
+</script></body></html>

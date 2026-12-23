@@ -1,0 +1,8 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Reports · Cloudnote admin</title><link rel="stylesheet" href="/base.css"></head>
+<body><main><h1>Monthly report</h1><p>Click the button to load this month's usage report.</p><button id="load">Load report</button>
+<p id="out" role="status"></p></main>
+<script>
+load.onclick=async()=>{out.textContent='Loading…';
+ try{const res=await fetch('/api/report?month=2026-11');const data=await res.json();out.textContent='Rows: '+data.report.rows.length}
+ catch(err){console.error(err);out.textContent='Something went wrong. Please try again later.'}};
+</script></body></html>

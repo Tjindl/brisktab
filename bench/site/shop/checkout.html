@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Checkout · Trailhead outfitters</title><link rel="stylesheet" href="/base.css"><script src="shop.js"></script><script src="/report.js"></script></head>
+<body><main><h1>Checkout</h1><form id="f" class="card">
+<label for="fullname">Full name</label><input id="fullname" required size="40">
+<label for="street">Street address</label><input id="street" required size="40">
+<label for="city">City</label><input id="city" required size="30">
+<label for="postcode">Postcode</label><input id="postcode" required size="10">
+<p>Payment: invoice (test store, no payment taken)</p>
+<button type="submit">Place order</button></form><p id="done" hidden>Order placed. Thank you!</p></main>
+<script>
+f.onsubmit=(e)=>{e.preventDefault();if(!f.reportValidity())return;
+report('shop','order',{lines:cart.get().map(l=>({name:l.name,size:l.size,qty:l.qty})),coupon:localStorage.getItem('coupon'),fullname:fullname.value,street:street.value,city:city.value,postcode:postcode.value});
+localStorage.clear();f.hidden=true;done.hidden=false};
+</script></body></html>

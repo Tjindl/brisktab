@@ -1,0 +1,23 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Micro benchmark</title><link rel="stylesheet" href="/base.css"><script>window.REPORT_LOCAL = true</script><script src="/report.js"></script>
+<style>.ed{border:1px solid #c4c9d6;border-radius:8px;padding:8px;min-height:24px}.zone{display:inline-block;width:160px;height:70px;border:2px dashed #c4c9d6;border-radius:8px;margin:6px;vertical-align:top;padding:4px}</style></head>
+<body><main><h1>Micro benchmark</h1>
+<p><button id="inc">Increment</button> Count: <span id="count">0</span></p>
+<p><button id="save">Save draft</button> <span id="saved"></span></p>
+<p><label for="name">Name</label><input id="name" size="40"></p>
+<div class="ed" id="ed" contenteditable="true" role="textbox" aria-label="Note editor"></div>
+<form id="f" class="card"><label for="ff">First name</label><input id="ff"><label for="fl">Last name</label><input id="fl">
+<label for="fe">Email</label><input id="fe" type="email"><label for="fc">Country</label><select id="fc"><option value="">Choose</option><option>Canada</option><option>Germany</option><option>Japan</option></select>
+<p><button type="submit">Submit form</button></p></form>
+<div><div class="zone" id="from" aria-label="Source"><div id="chip" draggable="true" style="background:#3949ab;color:#fff;border-radius:6px;padding:6px;display:inline-block">Drag me</div></div><div class="zone" id="to" aria-label="Target">Drop here</div></div>
+</main>
+<script>
+const $=(id)=>document.getElementById(id);const name=$('name'),inc=$('inc'),count=$('count'),ed=$('ed'),f=$('f'),ff=$('ff'),fl=$('fl'),fe=$('fe'),fc=$('fc'),chip=$('chip'),from=$('from'),to=$('to');
+document.getElementById('save').onclick=async()=>{const r=await fetch('/api/save',{method:'POST',body:'{}'});document.getElementById('saved').textContent='Saved';report('micro','save',{status:r.status})};
+let n=0;inc.onclick=()=>{count.textContent=++n;report('micro','click',{n})};
+name.addEventListener('input',()=>report('micro','name',{value:name.value}));
+let model='';ed.addEventListener('beforeinput',(e)=>{e.preventDefault();if(!e.isTrusted)return;if(e.inputType==='insertText')model+=e.data||'';else if(e.inputType.startsWith('delete'))model='';ed.textContent=model;
+const r=document.createRange();r.selectNodeContents(ed);r.collapse(false);getSelection().removeAllRanges();getSelection().addRange(r);report('micro','ed',{value:model})});
+f.onsubmit=(e)=>{e.preventDefault();report('micro','form',{first:ff.value,last:fl.value,email:fe.value,country:fc.value})};
+chip.addEventListener('dragstart',(e)=>e.dataTransfer.setData('text/plain','chip'));
+for(const z of [from,to]){z.addEventListener('dragover',(e)=>e.preventDefault());z.addEventListener('drop',(e)=>{e.preventDefault();z.append(chip);report('micro','drop',{to:z.id})})}
+</script></body></html>

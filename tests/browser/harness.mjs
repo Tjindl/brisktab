@@ -43,7 +43,7 @@ export function findChromium() {
   return null;
 }
 
-class Cdp {
+export class Cdp {
   constructor(wsUrl) {
     this.ws = new WebSocket(wsUrl);
     this.seq = 0;

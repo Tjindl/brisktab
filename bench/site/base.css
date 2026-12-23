@@ -1,0 +1,11 @@
+body { font: 15px/1.5 -apple-system, system-ui, sans-serif; margin: 0; color: #1d2433; background: #f7f8fb; }
+main { max-width: 860px; margin: 32px auto; padding: 0 20px; }
+h1 { font-size: 26px; margin: 0 0 16px; }
+.card { background: #fff; border: 1px solid #dde1ea; border-radius: 10px; padding: 18px; }
+button, .btn { font: inherit; padding: 7px 14px; border-radius: 7px; border: 1px solid #3949ab; background: #3949ab; color: #fff; cursor: pointer; }
+button.secondary { background: #fff; color: #3949ab; }
+input, select, textarea { font: inherit; padding: 6px 9px; border: 1px solid #c4c9d6; border-radius: 6px; }
+label { display: block; margin: 10px 0 4px; font-weight: 600; }
+table { border-collapse: collapse; width: 100%; background: #fff; }
+td, th { border-bottom: 1px solid #e3e6ee; padding: 6px 10px; text-align: left; }
+nav a { margin-right: 14px; }

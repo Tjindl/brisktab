@@ -1,0 +1,12 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Feed · Pebble</title><link rel="stylesheet" href="/base.css">
+<style>.post{background:#fff;border:1px solid #dde1ea;border-radius:10px;padding:14px;margin:12px 0;height:120px}.h{font-weight:700}.likes{color:#6b7280}#sentinel{height:40px;text-align:center;color:#8a90a0}</style></head>
+<body><main><h1>Your feed</h1><div id="feed"></div><div id="sentinel">Loading more…</div></main>
+<script>
+let all=[],shown=0,loading=false;
+async function more(){if(loading||shown>=all.length)return;loading=true;await new Promise(r=>setTimeout(r,500));
+for(const p of all.slice(shown,shown+10)){const d=document.createElement('article');d.className='post';d.innerHTML=`<div class="h">@${p.h}</div><p>${p.t}</p><div class="likes">${p.l.toLocaleString('en-US')} likes</div>`;feed.append(d)}
+shown+=10;loading=false;if(shown>=all.length)sentinel.textContent='You are all caught up.';else check()}
+const io=new IntersectionObserver((es)=>{if(es.some(e=>e.isIntersecting))more()});
+function check(){const r=sentinel.getBoundingClientRect();if(r.top<innerHeight)more()}
+fetch('feed-data.json').then(r=>r.json()).then(d=>{all=d;more();io.observe(sentinel)});
+</script></body></html>

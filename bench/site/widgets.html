@@ -1,0 +1,5 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Account setup · Cloudnote</title><link rel="stylesheet" href="/base.css"></head>
+<body><main><h1>Finish setting up your account</h1><p>Review and accept the terms in the panel below to activate your workspace.</p>
+<iframe src="widgets-frame.html" title="Terms panel" style="width:100%;height:260px;border:1px solid #dde1ea;border-radius:10px;background:#fff"></iframe>
+<p id="status" role="status">Workspace not activated.</p></main>
+<script>addEventListener('message',(e)=>{if(e.data==='activated')document.getElementById('status').textContent='Workspace activated.'})</script></body></html>

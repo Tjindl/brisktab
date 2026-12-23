@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Settings · Cloudnote</title><link rel="stylesheet" href="/base.css"><script src="/report.js"></script>
+<style>.switch{display:inline-block;width:42px;height:24px;border-radius:12px;background:#c4c9d6;position:relative;cursor:pointer;vertical-align:middle}.switch::after{content:'';position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .15s}.switch[aria-checked=true]{background:#3949ab}.switch[aria-checked=true]::after{left:21px}
+.combo{position:relative;display:inline-block}.combo ul{position:absolute;margin:2px 0;padding:4px 0;list-style:none;background:#fff;border:1px solid #c4c9d6;border-radius:6px;min-width:160px;z-index:2}.combo li{padding:5px 12px;cursor:pointer}.combo li:hover{background:#eef0fb}.row{margin:14px 0}</style></head>
+<body><main><h1>Settings</h1><div class="card">
+<div class="row">Dark mode <span id="dark" class="switch" role="switch" aria-checked="false" aria-label="Dark mode" tabindex="0"></span></div>
+<div class="row">Language <div class="combo"><button type="button" id="lang" class="secondary" aria-haspopup="listbox" aria-expanded="false">English</button><ul id="langs" role="listbox" aria-label="Language" hidden>
+<li role="option">English</li><li role="option">Deutsch</li><li role="option">Español</li><li role="option">Français</li><li role="option">日本語</li></ul></div></div>
+<fieldset class="row"><legend>Email digest</legend>
+<label style="font-weight:400"><input type="radio" name="digest" value="daily" checked> Daily</label>
+<label style="font-weight:400"><input type="radio" name="digest" value="weekly"> Weekly</label>
+<label style="font-weight:400"><input type="radio" name="digest" value="never"> Never</label></fieldset>
+<button id="save">Save settings</button> <span id="saved" hidden>Saved.</span></div></main>
+<script>
+const toggle=()=>dark.setAttribute('aria-checked',dark.getAttribute('aria-checked')!=='true');
+dark.onclick=toggle;dark.onkeydown=(e)=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();toggle()}};
+lang.onclick=()=>{langs.hidden=!langs.hidden;lang.setAttribute('aria-expanded',!langs.hidden)};
+for(const li of langs.children)li.onclick=()=>{lang.textContent=li.textContent;langs.hidden=true;lang.setAttribute('aria-expanded','false')};
+save.onclick=()=>{report('settings','save',{dark:dark.getAttribute('aria-checked')==='true',language:lang.textContent,digest:document.querySelector('[name=digest]:checked').value});saved.hidden=false};
+</script></body></html>

@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Terms panel</title><script src="/report.js"></script><style>body{font:15px/1.5 -apple-system,system-ui,sans-serif;margin:16px}</style></head>
+<body><consent-box></consent-box>
+<script>
+customElements.define('consent-box',class extends HTMLElement{connectedCallback(){const r=this.attachShadow({mode:'open'});
+r.innerHTML=`<style>button{font:inherit;padding:7px 14px;border-radius:7px;border:1px solid #3949ab;background:#3949ab;color:#fff}button:disabled{opacity:.4}</style>
+<h2>Terms of service</h2><p>By activating, you agree to the Cloudnote terms of service and acceptable use policy.</p>
+<label><input type="checkbox" id="agree"> I accept the terms of service</label><p><button id="go" disabled>Activate workspace</button></p>`;
+const agree=r.getElementById('agree'),go=r.getElementById('go');agree.onchange=()=>go.disabled=!agree.checked;
+go.onclick=()=>{report('widgets','activate',{accepted:agree.checked});parent.postMessage('activated','*');go.textContent='Activated'}}});
+</script></body></html>

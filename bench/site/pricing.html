@@ -1,0 +1,14 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Plans and pricing · Cloudnote</title><link rel="stylesheet" href="/base.css">
+<style>.plans{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}.price{font-size:30px;font-weight:700}.monthly{display:none}.show-monthly .monthly{display:block}.show-monthly .annual{display:none}.toggle button[aria-pressed=true]{background:#3949ab;color:#fff}.toggle button{background:#fff;color:#3949ab}</style></head>
+<body><main><h1>Plans and pricing</h1>
+<div class="toggle" role="group" aria-label="Billing period"><button id="annual" aria-pressed="true">Billed annually</button> <button id="monthly" aria-pressed="false">Billed monthly</button></div>
+<p>Save with annual billing. Prices shown per user, per month.</p>
+<div class="plans" id="plans">
+  <div class="card"><h2>Starter</h2><div class="price annual">$0</div><div class="price monthly">$0</div><p>For individuals.</p></div>
+  <div class="card"><h2>Team</h2><div class="price annual">$19</div><div class="price monthly">$24</div><p>For small teams. Shared notebooks and admin tools.</p></div>
+  <div class="card"><h2>Business</h2><div class="price annual">$39</div><div class="price monthly">$47</div><p>SSO, audit log and priority support.</p></div>
+</div></main>
+<script>
+const set=(m)=>{document.getElementById('plans').classList.toggle('show-monthly',m);annual.setAttribute('aria-pressed',!m);monthly.setAttribute('aria-pressed',m)};
+annual.onclick=()=>set(false);monthly.onclick=()=>set(true);
+</script></body></html>
