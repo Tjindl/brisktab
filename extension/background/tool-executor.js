@@ -318,7 +318,10 @@ export class ToolExecutor {
   trustedAction(tabId, perform, { settle = true } = {}) {
     return this.act(
       tabId,
-      async () => {
+      // Chrome doesn't deliver real input to a hidden tab (the command just hangs), so the tab
+      // is shown for the duration.
+      () => this.withForeground(tabId, async () => {
+        this.cdp.hold(tabId);
         const fresh = await this.cdp.ensureAttached(tabId);
         if (fresh) await this.waitViewportStable(tabId);
         try {
@@ -331,9 +334,46 @@ export class ToolExecutor {
         } finally {
           this.cdp.touch(tabId);
         }
-      },
+      }),
       { settle }
     );
+  }
+
+  /**
+   * Run fn with tabId as the visible tab of its window, for work Chrome only does on visible
+   * tabs (real input, captureVisibleTab). Afterwards, give the window back to the tab the user
+   * had in front, unless they switched tabs meanwhile. Nested calls (a batch of trusted steps)
+   * switch once.
+   */
+  async withForeground(tabId, fn) {
+    this.foreground ??= new Map(); // tabId -> nesting depth
+    const depth = this.foreground.get(tabId) || 0;
+    if (depth > 0) {
+      this.foreground.set(tabId, depth + 1);
+      try {
+        return await fn();
+      } finally {
+        this.foreground.set(tabId, this.foreground.get(tabId) - 1);
+      }
+    }
+    const tab = await chrome.tabs.get(tabId);
+    let restoreTabId = null;
+    if (!tab.active) {
+      const [shown] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
+      restoreTabId = shown?.id ?? null;
+      await chrome.tabs.update(tabId, { active: true });
+      await sleep(120); // let the newly shown tab paint
+    }
+    this.foreground.set(tabId, 1);
+    try {
+      return await fn();
+    } finally {
+      this.foreground.delete(tabId);
+      if (restoreTabId != null) {
+        const now = await chrome.tabs.get(tabId).catch(() => null);
+        if (now?.active) await chrome.tabs.update(restoreTabId, { active: true }).catch(() => {});
+      }
+    }
   }
 
   /** After a fresh debugger attach, wait (<=120ms) until the viewport height stops changing. */
@@ -775,29 +815,35 @@ export class ToolExecutor {
           wait: 'wait_for',
           navigate: 'navigate',
         };
-        for (let i = 0; i < actions.length; i++) {
-          const step = actions[i];
-          const started = Date.now();
-          try {
-            const tool = STEP_TOOLS[step.action];
-            if (!tool) throw new Error(`Unsupported batch action: ${step.action}`);
-            // A batch-level trusted flag applies to every step that supports it, unless the step overrides.
-            const stepArgs = { ...(args.trusted && TRUSTABLE.has(step.action) ? { trusted: true } : {}), ...step, tab_id: tab.id };
-            if (step.action === 'hover') stepArgs.hover_only = true;
-            const res = await this.execute({ sessionId, tool, args: stepArgs });
-            this.afterAction(tool, tab.id, res);
-            stepResults.push({ step: i, action: step.action, ok: true, durationMs: Date.now() - started, result: res });
-          } catch (err) {
-            stepResults.push({
-              step: i,
-              action: step.action,
-              ok: false,
-              durationMs: Date.now() - started,
-              error: err.message || String(err),
-            });
-            if (stopOnError) break;
+        const runSteps = async () => {
+          for (let i = 0; i < actions.length; i++) {
+            const step = actions[i];
+            const started = Date.now();
+            try {
+              const tool = STEP_TOOLS[step.action];
+              if (!tool) throw new Error(`Unsupported batch action: ${step.action}`);
+              // A batch-level trusted flag applies to every step that supports it, unless the step overrides.
+              const stepArgs = { ...(args.trusted && TRUSTABLE.has(step.action) ? { trusted: true } : {}), ...step, tab_id: tab.id };
+              if (step.action === 'hover') stepArgs.hover_only = true;
+              const res = await this.execute({ sessionId, tool, args: stepArgs });
+              this.afterAction(tool, tab.id, res);
+              stepResults.push({ step: i, action: step.action, ok: true, durationMs: Date.now() - started, result: res });
+            } catch (err) {
+              stepResults.push({
+                step: i,
+                action: step.action,
+                ok: false,
+                durationMs: Date.now() - started,
+                error: err.message || String(err),
+              });
+              if (stopOnError) break;
+            }
           }
-        }
+        };
+        // With trusted steps, show the tab once for the whole batch instead of once per step.
+        const anyTrusted = actions.some((s) => (s.trusted ?? args.trusted) && TRUSTABLE.has(s.action));
+        if (anyTrusted) await this.withForeground(tab.id, runSteps);
+        else await runSteps();
 
         const returnSnap = args.return_snapshot || 'diff';
         let snapshotInfo = null;
@@ -840,34 +886,27 @@ export class ToolExecutor {
       }
 
       case 'screenshot': {
-        let tab = await this.resolveTab(args.tab_id);
-        // Chrome can only capture the visible tab. Show a background tab just for the capture,
-        // then give the window back to whatever the user had in front.
-        let restoreTabId = null;
-        if (!tab.active) {
-          const [shown] = await chrome.tabs.query({ active: true, windowId: tab.windowId });
-          restoreTabId = shown?.id ?? null;
-          await chrome.tabs.update(tab.id, { active: true });
-          await sleep(120); // let the newly shown tab paint
-          tab = await chrome.tabs.get(tab.id);
-        }
+        const target = await this.resolveTab(args.tab_id);
+        // Chrome can only capture the visible tab: show a background tab just for the capture.
+        return this.withForeground(target.id, async () => {
+          const tab = await chrome.tabs.get(target.id);
 
-        let somMeta = null;
-        try {
-          if (args.annotate) {
-            somMeta = await this.callDom(tab.id, 'showSoMOverlay', {});
+          let somMeta = null;
+          try {
+            if (args.annotate) {
+              somMeta = await this.callDom(tab.id, 'showSoMOverlay', {});
+            }
+            const viewport = somMeta || (await this.callDom(tab.id, 'viewportInfo', {}).catch(() => null));
+            const format = args.format === 'png' ? 'png' : 'jpeg';
+            const quality = Math.max(30, Math.min(100, args.quality || 75));
+            const shot = await this.media.screenshot(tab, { format, quality, viewport, region: args.region });
+            return { tabId: tab.id, ...shot, legend: somMeta?.legend || '' };
+          } finally {
+            if (args.annotate) {
+              await this.callDom(tab.id, 'hideSoMOverlay', {}).catch(() => {});
+            }
           }
-          const viewport = somMeta || (await this.callDom(tab.id, 'viewportInfo', {}).catch(() => null));
-          const format = args.format === 'png' ? 'png' : 'jpeg';
-          const quality = Math.max(30, Math.min(100, args.quality || 75));
-          const shot = await this.media.screenshot(tab, { format, quality, viewport, region: args.region });
-          return { tabId: tab.id, ...shot, legend: somMeta?.legend || '' };
-        } finally {
-          if (args.annotate) {
-            await this.callDom(tab.id, 'hideSoMOverlay', {}).catch(() => {});
-          }
-          if (restoreTabId != null) await chrome.tabs.update(restoreTabId, { active: true }).catch(() => {});
-        }
+        });
       }
 
       case 'history_search':
