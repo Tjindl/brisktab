@@ -1,8 +1,5 @@
 # Support links. GitHub shows them in the repo's "Sponsor" button, and scripts/build-site.mjs
 # shows them in the website footer.
-#
-# TODO(Tushar): once your Buy Me a Coffee page exists, uncomment the line below and replace the
-# placeholder with your username (the part after buymeacoffee.com/). Then push to main.
 
 patreon: Brisktab
-# buy_me_a_coffee: YOUR_BUYMEACOFFEE_USERNAME
+buy_me_a_coffee: brisktab

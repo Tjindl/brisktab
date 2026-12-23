@@ -153,7 +153,7 @@ The browser tests need a Chromium build that honors `--load-extension` (branded 
 
 ## Support
 
-Brisktab is free and open source. If it saves you time, you can support its development on [Patreon](https://www.patreon.com/Brisktab) or with the Sponsor button at the top of this repository.
+Brisktab is free and open source. If it saves you time, you can support its development on [Patreon](https://www.patreon.com/Brisktab), on [Buy Me a Coffee](https://www.buymeacoffee.com/brisktab), or with the Sponsor button at the top of this repository.
 
 ## License
 
