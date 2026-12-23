@@ -438,6 +438,9 @@
     }
   }
 
+  // Bounds snapshot work on huge pages; the formatter tells the agent when it was hit.
+  const MAX_SNAPSHOT_ELEMENTS = 1600;
+
   function captureSnapshot({ mode = 'interactive', viewport_only = false, selector = '', ref = '' } = {}) {
     const startRoot = ref
       ? resolveTarget({ ref })
@@ -454,9 +457,14 @@
     let frameCounter = 0;
 
     const visitedNodes = new WeakSet();
+    let capped = false;
 
     function walk(node, depth, inShadow, frameIndex, frameOffsetX, frameOffsetY) {
-      if (!node || elements.length >= 1600 || visitedNodes.has(node)) return;
+      if (!node || visitedNodes.has(node)) return;
+      if (elements.length >= MAX_SNAPSHOT_ELEMENTS) {
+        capped = true;
+        return;
+      }
       visitedNodes.add(node);
 
       if (node.nodeType === 1) {
@@ -598,6 +606,7 @@
         maxY: Math.max(0, Math.round(document.documentElement.scrollHeight - vpH)),
       },
       elements,
+      capped: capped ? MAX_SNAPSHOT_ELEMENTS : undefined,
     };
   }
 

@@ -43,6 +43,16 @@ test('read_page: correct roles and names for form controls, file inputs, draggab
   assert.match(text, /button "Shadow Button" \(shadow\)/);
 });
 
+test('read_page: says so when a huge page hits the element limit, even with a large budget', { skip }, async () => {
+  await fresh();
+  await js(`document.body.innerHTML = Array.from({ length: 2500 }, (_, i) => '<button>Add ' + i + '</button>').join(''); 1`);
+  const { text } = await h.call('read_page', { tab_id: tabId, max_tokens: 200000 });
+  assert.match(text, /Add 0\b/);
+  assert.doesNotMatch(text, /Add 2499\b/);
+  assert.match(text, /stopped at the 1600-element limit/);
+  await fresh();
+});
+
 test('read_page: ref scopes the snapshot to a subtree', { skip }, async () => {
   const full = (await h.call('read_page', { tab_id: tabId })).text;
   const nameRef = refFor(full, /textbox "Name"/);

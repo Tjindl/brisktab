@@ -74,6 +74,9 @@ export function formatFullSnapshot(snapshot, { maxTokens = 3500 } = {}) {
   if (omitted > 0) {
     lines.push(`... (${omitted} more elements omitted by token budget; narrow with selector or viewport_only=true)`);
   }
+  if (snapshot.capped) {
+    lines.push(`... (stopped at the ${snapshot.capped}-element limit; the page has more. Narrow with selector, ref or viewport_only=true, or use find_elements / extract_text)`);
+  }
 
   const text = lines.join('\n');
   return { text, tokens: estimateTokens(text), omitted };

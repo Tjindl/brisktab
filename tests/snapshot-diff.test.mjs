@@ -64,3 +64,9 @@ test('formatFullSnapshot respects token budget and reports omitted count', () =>
   assert.ok(res.omitted > 0);
   assert.match(res.text, /more elements omitted by token budget/);
 });
+
+test('formatFullSnapshot reports when the page hit the element limit', () => {
+  const res = formatFullSnapshot({ ...makeSnapshot(), capped: 1600 }, { maxTokens: 100000 });
+  assert.match(res.text, /stopped at the 1600-element limit; the page has more/);
+  assert.doesNotMatch(formatFullSnapshot(makeSnapshot()).text, /element limit/);
+});
