@@ -1,7 +1,12 @@
 import { encodeGif } from '../shared/gif-encoder.js';
 
-// Chrome rejects captureVisibleTab beyond MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND (2/s).
-const CAPTURE_SPACING_MS = 510;
+// Chrome's MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND quota is a window, not a spacing: the first
+// capture opens a 1 s window that allows 2 captures, and a third inside it is rejected at once
+// (measured on Chrome 153). Pacing to that lets the 2nd capture in a window go without waiting.
+const CAPTURES_PER_WINDOW = 2;
+const CAPTURE_WINDOW_MS = 1000;
+const CAPTURE_WINDOW_MARGIN_MS = 30; // Chrome starts its window a little after we call
+const QUOTA_ERROR = /MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND/;
 const SCREENSHOT_CACHE_SIZE = 10;
 const MAX_GIF_FRAMES = 80;
 
@@ -24,25 +29,38 @@ export function base64ToBytes(b64) {
 export class MediaManager {
   constructor() {
     this._captureChain = Promise.resolve();
-    this._lastCaptureAt = 0;
+    this._windowStart = -Infinity;
+    this._windowCount = 0;
     this._shotSeq = 0;
     this.screenshots = new Map(); // id -> { blob, mimeType, width, height }
     this.gif = { recording: false, tabId: null, frames: [], maxWidth: 800, startedAt: 0 };
   }
 
-  /** Serialized, rate-limited captureVisibleTab. Returns a Blob of the visible tab. */
+  /** Serialized captureVisibleTab, paced to Chrome's quota window. Returns a Blob of the visible tab. */
   captureRaw(windowId, { format = 'jpeg', quality = 80 } = {}) {
     const run = async () => {
-      const wait = this._lastCaptureAt + CAPTURE_SPACING_MS - Date.now();
-      if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-      try {
-        const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {
-          format,
-          quality: format === 'jpeg' ? quality : undefined,
-        });
-        return await (await fetch(dataUrl)).blob();
-      } finally {
-        this._lastCaptureAt = Date.now();
+      for (let attempt = 0; ; attempt++) {
+        const now = Date.now();
+        const windowEnd = this._windowStart + CAPTURE_WINDOW_MS + CAPTURE_WINDOW_MARGIN_MS;
+        if (now >= windowEnd) {
+          this._windowStart = now;
+          this._windowCount = 0;
+        } else if (this._windowCount >= CAPTURES_PER_WINDOW) {
+          await new Promise((r) => setTimeout(r, windowEnd - now));
+          continue;
+        }
+        this._windowCount++;
+        try {
+          const dataUrl = await chrome.tabs.captureVisibleTab(windowId, {
+            format,
+            quality: format === 'jpeg' ? quality : undefined,
+          });
+          return await (await fetch(dataUrl)).blob();
+        } catch (err) {
+          // Chrome's window can run a little ahead of ours: treat it as full and wait it out.
+          if (!QUOTA_ERROR.test(err?.message || '') || attempt >= 3) throw err;
+          this._windowCount = CAPTURES_PER_WINDOW;
+        }
       }
     };
     const p = this._captureChain.then(run, run);

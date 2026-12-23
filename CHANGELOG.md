@@ -4,6 +4,7 @@
 
 ### Faster
 - **Navigate returns once the page has loaded** (89 → 17 ms, `npm run bench`). The page is still settled before the agent's next action on it, counting the time the agent spent thinking, so in practice that wait is gone too: navigate, one second, then `read_page` went from ~105 to ~38 ms. An action sent straight after navigate waits as before.
+- **Screenshots are paced by Chrome's real capture quota** (2 per 1-second window) instead of a fixed 510 ms gap, so a second screenshot soon after another no longer waits: ~220 → ~10–50 ms when taken 300 ms apart. More than two a second still wait for the next window; that limit is Chrome's.
 
 ## 1.4.0 (first public release)
 

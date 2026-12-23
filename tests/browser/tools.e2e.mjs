@@ -198,6 +198,17 @@ test('screenshot: back-to-back captures succeed (rate limit handled), region zoo
   assert.match(som.legend, /\[e\d+\] button "Submit"/);
 });
 
+test('screenshot: paced by Chrome\'s real quota (2 per 1 s window), not a fixed gap', { skip }, async () => {
+  await new Promise((r) => setTimeout(r, 1100)); // let any earlier capture window close
+  const t = performance.now();
+  await h.call('screenshot', { tab_id: tabId });
+  await h.call('screenshot', { tab_id: tabId });
+  // A fixed 510 ms gap between captures would put this above 510 ms.
+  assert.ok(performance.now() - t < 450, `two captures in a fresh window took ${Math.round(performance.now() - t)} ms`);
+  // Beyond the quota, captures wait for the next window instead of failing.
+  for (let i = 0; i < 5; i++) assert.equal((await h.call('screenshot', { tab_id: tabId })).mimeType, 'image/jpeg');
+});
+
 test('console and network capture start on first touch; fetch streams are not blocked', { skip }, async () => {
   await fresh();
   await h.call('click', { tab_id: tabId, selector: '#err' });
