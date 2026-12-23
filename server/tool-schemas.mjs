@@ -81,7 +81,7 @@ export const TOOL_SCHEMAS = [
       properties: {
         url: { type: 'string', description: 'URL to open (default: about:blank).' },
         active: { type: 'boolean', description: 'Focus the new tab (default: true).' },
-        wait_for_load: { type: 'boolean', description: 'Wait for page load & DOM settle (default: true).' },
+        wait_for_load: { type: 'boolean', description: 'Wait for page load; the DOM settle runs before the next action on the tab (default: true).' },
       },
     },
   },
@@ -115,7 +115,7 @@ export const TOOL_SCHEMAS = [
   {
     name: 'navigate',
     description:
-      'Navigate a tab to a URL or history direction (back, forward, reload) and wait for page load & DOM settle.',
+      'Navigate a tab to a URL or history direction (back, forward, reload). Returns once the page has loaded; the DOM settle runs before the next action on the tab.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -124,7 +124,7 @@ export const TOOL_SCHEMAS = [
         wait_until: {
           type: 'string',
           enum: ['domcontentloaded', 'load', 'settle', 'none'],
-          description: 'Wait strategy after navigation (default: "settle").',
+          description: 'Wait strategy after navigation (default: "settle": return on load, and settle the DOM and requests before the next action on this tab).',
         },
         timeout_ms: { type: 'integer', description: 'Max wait time in ms (default: 15000).' },
       },

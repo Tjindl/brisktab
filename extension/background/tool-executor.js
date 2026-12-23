@@ -4,11 +4,17 @@ import { formatFullSnapshot, diffSnapshots } from '../shared/snapshot-diff.js';
 import { historySearch, bookmarksSearch, downloadsList, downloadsWait } from './browser-data.js';
 
 // Keep in sync with ENGINE_VERSION in content/dom-engine.js.
-const ENGINE_VERSION = '1.7.0';
+const ENGINE_VERSION = '1.9.0';
 
 // After an action, wait until the DOM is quiet this long (and fetches finished), capped at max.
 const ACTION_SETTLE = { quiet_ms: 50, max_ms: 2000 };
 const LOAD_SETTLE = { quiet_ms: 60, max_ms: 1500 };
+// Tools that never act on a page's content, so they don't need a page load to settle first.
+// navigate replaces the page, so settling the old one would be wasted.
+const NO_SETTLE_TOOLS = new Set([
+  'tabs_list', 'tab_create', 'tab_close', 'tab_focus', 'navigate', 'batch_actions', 'list_browsers',
+  'select_browser', 'history_search', 'bookmarks_search', 'downloads',
+]);
 
 function sleep(ms) {
   return new Promise((r) => setTimeout(r, ms));
@@ -48,6 +54,8 @@ export class ToolExecutor {
     // tabId -> boolean (fast-path cache to avoid re-injecting scripts on every call!)
     this.injectedTabs = new Set();
     this.monitoredTabs = new Set();
+    // Tabs whose last page load has not settled yet: the next action on them settles it first.
+    this.pendingSettle = new Set();
 
     // sessionId -> { groupId, color, label }
     this.sessionGroups = new Map();
@@ -57,6 +65,7 @@ export class ToolExecutor {
       this.snapshotCache.delete(tabId);
       this.injectedTabs.delete(tabId);
       this.monitoredTabs.delete(tabId);
+      this.pendingSettle.delete(tabId);
     });
 
     chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
@@ -112,6 +121,11 @@ export class ToolExecutor {
   }
 
   async callDom(tabId, method, args = {}, { timeoutMs = 8000 } = {}) {
+    // A page load this tab still owes a settle: do it in the same call, before the method runs.
+    if (this.pendingSettle.delete(tabId)) {
+      args = { ...args, __presettle: { ...LOAD_SETTLE, credit: true } };
+      timeoutMs += LOAD_SETTLE.max_ms;
+    }
     const withTimeout = (promise) =>
       Promise.race([
         promise,
@@ -131,6 +145,7 @@ export class ToolExecutor {
             }
             // Chrome drops exceptions thrown here, so engine errors travel back as data.
             try {
+              if (a?.__presettle) await engine.settle(a.__presettle);
               const settleOpts = a?.__settle;
               const value = await engine[m](a);
               if (settleOpts) {
@@ -264,7 +279,11 @@ export class ToolExecutor {
     }
 
     if (waitUntil === 'settle' && outcome !== 'error' && outcome !== 'closed') {
-      await this.callDom(targetId, 'settle', LOAD_SETTLE, { timeoutMs: LOAD_SETTLE.max_ms + 1500 }).catch(() => {});
+      // Don't hold the reply for the quiet window: arm the page to watch for changes, and settle
+      // before the next action on it (settlePending / callDom), crediting the time in between.
+      this.pendingSettle.delete(targetId);
+      const armed = await this.callDom(targetId, 'armSettle', LOAD_SETTLE, { timeoutMs: 3000 }).catch(() => null);
+      if (armed) this.pendingSettle.add(targetId);
     }
     return { outcome, domReady, tabId: targetId };
   }
@@ -426,7 +445,16 @@ export class ToolExecutor {
     return result;
   }
 
+  /** Settle the page load a tab still owes before a tool acts on it (see waitForNavigation). */
+  async settlePending(tabId) {
+    const tab = await this.resolveTab(tabId).catch(() => null);
+    if (!tab || !this.pendingSettle.has(tab.id)) return;
+    // callDom sees the pending flag and settles (crediting the elapsed time) before this no-op read.
+    await this.callDom(tab.id, 'viewportInfo', {}).catch(() => {});
+  }
+
   async execute({ sessionId, tool, args = {} }) {
+    if (this.pendingSettle.size && !NO_SETTLE_TOOLS.has(tool)) await this.settlePending(args.tab_id);
     const settings = this.getSettings();
     const highlight = settings?.showActionHighlights !== false;
     const banner = settings?.showActiveBanner !== false;

@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Late render</title></head>
+<body>
+<h1>Feed</h1>
+<ul id="feed"></ul>
+<script>
+  // Keeps rendering for ~300 ms after load, a row every 25 ms, then marks itself done.
+  addEventListener('load', () => {
+    let n = 0;
+    const t = setInterval(() => {
+      const li = document.createElement('li');
+      li.textContent = `Row ${++n}`;
+      document.getElementById('feed').append(li);
+      if (n === 12) {
+        clearInterval(t);
+        const p = document.createElement('p');
+        p.textContent = 'All rows rendered';
+        document.body.append(p);
+      }
+    }, 25);
+  });
+</script>
+</body>
+</html>

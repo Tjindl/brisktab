@@ -12,7 +12,7 @@
  */
 (() => {
   // Keep in sync with ENGINE_VERSION in background/tool-executor.js (a mismatch forces re-injection).
-  const ENGINE_VERSION = '1.7.0';
+  const ENGINE_VERSION = '1.9.0';
   if (window.__BT_DOM_ENGINE__?.version === ENGINE_VERSION) return;
 
   const refMap = new Map();
@@ -1253,27 +1253,61 @@
     return !!n && n.nodeType === 1 && typeof n.id === 'string' && n.id.startsWith('__bt_');
   }
 
-  function settle({ quiet_ms = 50, max_ms = 2000 } = {}) {
+  const SETTLE_OBSERVE = {
+    childList: true,
+    subtree: true,
+    characterData: true,
+    attributeFilter: ['aria-expanded', 'aria-hidden', 'aria-busy', 'aria-selected', 'aria-checked', 'hidden', 'open', 'disabled'],
+  };
+  const isPageChange = (muts) =>
+    muts.some((m) => {
+      if (isOwnNode(m.target)) return false;
+      if (m.type === 'childList') {
+        const own = [...m.addedNodes, ...m.removedNodes].every(isOwnNode);
+        if (own && (m.addedNodes.length || m.removedNodes.length)) return false;
+      }
+      return true;
+    });
+
+  // A settle owed to a page load. Navigation returns as soon as the page has loaded and arms this;
+  // the settle then runs before the next action on the page, counting the quiet time that passed
+  // in between (usually the agent's whole think time), so it rarely has to wait at all.
+  let owed = null;
+  function armSettle({ max_ms = 2000 } = {}) {
+    disarmSettle();
+    const now = performance.now();
+    const o = { since: now, last: now, max_ms };
+    o.mo = new MutationObserver((muts) => {
+      if (isPageChange(muts)) o.last = performance.now();
+    });
+    o.mo.observe(document.documentElement, SETTLE_OBSERVE);
+    o.onNet = () => (o.last = performance.now());
+    window.addEventListener('__bt_net', o.onNet);
+    owed = o;
+    return { armed: true };
+  }
+  function disarmSettle() {
+    if (!owed) return;
+    owed.mo.disconnect();
+    window.removeEventListener('__bt_net', owed.onNet);
+    owed = null;
+  }
+
+  // credit: settle the armed load, counting quiet and the max_ms budget from when it was armed.
+  function settle({ quiet_ms = 50, max_ms = 2000, credit = false } = {}) {
+    // Take over the armed state before asking the page monitor for in-flight requests: its answer
+    // arrives as a __bt_net event, which the armed listener would count as fresh activity.
+    const from = credit && owed ? owed : null;
+    const lastSeen = from ? from.last : null;
+    disarmSettle();
     window.dispatchEvent(new CustomEvent('__bt_net_query'));
     return new Promise((resolve) => {
       const start = performance.now();
-      let last = start;
+      const begin = from ? from.since : start;
+      if (from) max_ms = from.max_ms;
+      let last = from ? lastSeen : start;
       const mo = new MutationObserver((muts) => {
-        for (const m of muts) {
-          if (isOwnNode(m.target)) continue;
-          if (m.type === 'childList') {
-            const own = [...m.addedNodes, ...m.removedNodes].every(isOwnNode);
-            if (own && (m.addedNodes.length || m.removedNodes.length)) continue;
-          }
-          last = performance.now();
-          return;
-        }
-      });
-      mo.observe(document.documentElement, {
-        childList: true,
-        subtree: true,
-        characterData: true,
-        attributeFilter: ['aria-expanded', 'aria-hidden', 'aria-busy', 'aria-selected', 'aria-checked', 'hidden', 'open', 'disabled'],
+        if (isPageChange(muts)) last = performance.now();
       });
       const onNet = () => (last = performance.now());
       window.addEventListener('__bt_net', onNet);
@@ -1281,15 +1315,18 @@
         const now = performance.now();
         const busy = netStarts.some((t) => now - t < LONG_POLL_MS);
         const quiet = !busy && now - last >= quiet_ms;
-        if (quiet || now - start >= max_ms) {
+        if (quiet || now - begin >= max_ms) {
           mo.disconnect();
           window.removeEventListener('__bt_net', onNet);
+      mo.observe(document.documentElement, SETTLE_OBSERVE);
           resolve({ waitedMs: Math.round(now - start), capped: !quiet });
         } else {
           setTimeout(tick, Math.min(16, quiet_ms));
         }
       };
-      setTimeout(tick, Math.min(16, quiet_ms));
+      // An armed page that has been quiet long enough returns at once.
+      if (from) tick();
+      else setTimeout(tick, Math.min(16, quiet_ms));
     });
   }
 
@@ -1428,6 +1465,7 @@
     performClick,
     performType,
     performPressKey,
+    armSettle,
     performSelect,
     performScroll,
     checkConditionOnce,

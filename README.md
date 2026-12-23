@@ -121,7 +121,7 @@ Every element-targeting tool (and every `batch_actions` step) accepts `target_te
 
 When an approval is waiting and no side panel is open, a system notification shows it, with Allow and Deny buttons. Screenshots of a background tab show it only for the capture, then switch back to the tab the user had open.
 
-Every action settles before returning: it waits until the DOM has been quiet for 50 ms and any fetch/XHR the action started has finished (capped at 2 s), so the next read sees the result without blind sleeps.
+Every action settles before returning: it waits until the DOM has been quiet for 50 ms and any fetch/XHR the action started has finished (capped at 2 s), so the next read sees the result without blind sleeps. `navigate` and `tab_create` return as soon as the page has loaded and settle it before the next action on that tab instead, counting the time in between, so the agent's thinking time usually covers it.
 
 ## Speed
 
