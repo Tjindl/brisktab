@@ -132,6 +132,13 @@ test('navigate: bare host:port gets http://, back/forward work on agent-opened h
   await h.call('tab_close', { tab_ids: [blankTab.tabId] });
 });
 
+test('navigate: the next action sees a page that kept rendering after load', { skip }, async () => {
+  await h.call('navigate', { tab_id: tabId, url: `${h.baseUrl}/late-render.html` });
+  const { text } = await h.call('extract_text', { tab_id: tabId });
+  assert.match(text, /All rows rendered/);
+  assert.match(text, /Row 12/);
+});
+
 test('upload_file: local paths into a file input, onto a drop zone, and from a screenshot', { skip }, async () => {
   const { text } = await fresh();
   const a = path.join(h.tmp, 'notes.txt');
@@ -141,13 +148,6 @@ test('upload_file: local paths into a file input, onto a drop zone, and from a s
 
   await h.call('upload_file', { tab_id: tabId, ref: refFor(text, /file-upload/), paths: [a, b] });
   assert.equal(await js('document.querySelector("#fileinfo").textContent'), 'notes.txt:12,pixel.png:8');
-
-test('navigate: the next action sees a page that kept rendering after load', { skip }, async () => {
-  await h.call('navigate', { tab_id: tabId, url: `${h.baseUrl}/late-render.html` });
-  const { text } = await h.call('extract_text', { tab_id: tabId });
-  assert.match(text, /All rows rendered/);
-  assert.match(text, /Row 12/);
-});
 
   await h.call('upload_file', { tab_id: tabId, selector: '#drop', paths: [a] });
   assert.equal(await js('document.querySelector("#dropinfo").textContent'), 'notes.txt:12');

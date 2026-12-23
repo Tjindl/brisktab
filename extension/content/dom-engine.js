@@ -1309,6 +1309,7 @@
       const mo = new MutationObserver((muts) => {
         if (isPageChange(muts)) last = performance.now();
       });
+      mo.observe(document.documentElement, SETTLE_OBSERVE);
       const onNet = () => (last = performance.now());
       window.addEventListener('__bt_net', onNet);
       const tick = () => {
@@ -1318,7 +1319,6 @@
         if (quiet || now - begin >= max_ms) {
           mo.disconnect();
           window.removeEventListener('__bt_net', onNet);
-      mo.observe(document.documentElement, SETTLE_OBSERVE);
           resolve({ waitedMs: Math.round(now - start), capped: !quiet });
         } else {
           setTimeout(tick, Math.min(16, quiet_ms));
@@ -1456,6 +1456,7 @@
     focusTarget,
     selectFocusedContents,
     settle,
+    armSettle,
     viewportInfo,
     performDrag,
     performUpload,
@@ -1465,7 +1466,6 @@
     performClick,
     performType,
     performPressKey,
-    armSettle,
     performSelect,
     performScroll,
     checkConditionOnce,
