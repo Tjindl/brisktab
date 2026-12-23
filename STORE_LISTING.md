@@ -22,7 +22,7 @@ Built for speed:
 • Connects instantly over a local WebSocket, with no Chrome restart
 
 Built for safety:
-• Three permission modes: Autopilot, Balanced, Strict
+• Three permission modes: do everything, act only on trusted sites, or only read
 • Allow and block lists for domains
 • Password fields are masked in everything Brisktab reads from a page
 • Approve actions from the side panel or a notification
@@ -30,7 +30,7 @@ Built for safety:
 
 Private by design: Brisktab talks only to a bridge on your own computer. No accounts, no servers, no analytics.
 
-Setup takes under a minute: see the README in the Brisktab repository.
+Setup guide and full docs: https://tjindl.github.io/brisktab/docs.html
 
 **Images** (regenerate with `npm run store-assets`; they are real captures of the extension during a real task):
 
