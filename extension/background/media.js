@@ -7,6 +7,10 @@ const CAPTURES_PER_WINDOW = 2;
 const CAPTURE_WINDOW_MS = 1000;
 const CAPTURE_WINDOW_MARGIN_MS = 30; // Chrome starts its window a little after we call
 const QUOTA_ERROR = /MAX_CAPTURE_VISIBLE_TAB_CALLS_PER_SECOND/;
+// captureVisibleTab needs a frame, and a covered or minimized window doesn't produce any.
+const NO_FRAME_ERROR = /image readback failed/;
+// A page loaded in a minimized window is never drawn, and DevTools then waits for a frame forever.
+const DEBUGGER_CAPTURE_TIMEOUT_MS = 5000;
 const SCREENSHOT_CACHE_SIZE = 10;
 const MAX_GIF_FRAMES = 80;
 
@@ -27,7 +31,8 @@ export function base64ToBytes(b64) {
 }
 
 export class MediaManager {
-  constructor() {
+  constructor({ cdp } = {}) {
+    this.cdp = cdp;
     this._captureChain = Promise.resolve();
     this._windowStart = -Infinity;
     this._windowCount = 0;
@@ -74,7 +79,19 @@ export class MediaManager {
    */
   async screenshot(tab, { format = 'jpeg', quality = 75, viewport, region } = {}) {
     const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
-    const raw = await this.captureRaw(tab.windowId, { format, quality });
+    let raw;
+    if (this.cdp?.attachedTabs.has(tab.id)) {
+      // Attached for trusted input: focus emulation then has the page claim to be visible, and in
+      // a window Chrome isn't drawing captureVisibleTab waits forever instead of failing.
+      raw = await this.captureViaDebugger(tab.id, { format, quality });
+    } else {
+      try {
+        raw = await this.captureRaw(tab.windowId, { format, quality });
+      } catch (err) {
+        if (!this.cdp || !NO_FRAME_ERROR.test(err?.message || '')) throw err;
+        raw = await this.captureViaDebugger(tab.id, { format, quality });
+      }
+    }
     const cssW = viewport?.width || tab.width || 0;
     const cssH = viewport?.height || tab.height || 0;
 
@@ -131,6 +148,38 @@ export class MediaManager {
       zoom: region ? Number(scale.toFixed(2)) : undefined,
       region: region || undefined,
     };
+  }
+
+  /**
+   * For a window Chrome isn't drawing: DevTools renders a frame on request. This attaches the
+   * debugger, so Chrome's debugging bar shows until it auto-detaches; failing was the alternative.
+   */
+  async captureViaDebugger(tabId, { format, quality }) {
+    this.cdp.hold(tabId);
+    try {
+      const capture = this.cdp.sendCommand(tabId, 'Page.captureScreenshot', {
+        format,
+        ...(format === 'jpeg' ? { quality } : {}),
+      });
+      let timer;
+      const { data } = await Promise.race([
+        capture,
+        new Promise((_, reject) => {
+          timer = setTimeout(
+            () =>
+              reject(
+                new Error(
+                  "Chrome isn't drawing this window (it is minimized, or the screen is off), so there is no image to capture. Restore the window, or read the page with read_page or extract_text."
+                )
+              ),
+            DEBUGGER_CAPTURE_TIMEOUT_MS
+          );
+        }),
+      ]).finally(() => clearTimeout(timer));
+      return new Blob([base64ToBytes(data)], { type: format === 'png' ? 'image/png' : 'image/jpeg' });
+    } finally {
+      this.cdp.touch(tabId);
+    }
   }
 
   async screenshotAsFile(id, filename) {

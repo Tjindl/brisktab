@@ -12,7 +12,7 @@
  */
 (() => {
   // Keep in sync with ENGINE_VERSION in background/tool-executor.js (a mismatch forces re-injection).
-  const ENGINE_VERSION = '1.9.0';
+  const ENGINE_VERSION = '1.10.0';
   if (window.__BT_DOM_ENGINE__?.version === ENGINE_VERSION) return;
 
   const refMap = new Map();
@@ -1315,6 +1315,15 @@
       const begin = from ? from.since : start;
       if (from) max_ms = from.max_ms;
       let last = from ? lastSeen : start;
+      // A hidden page (covered or minimized window) runs its timers about once a second, so it
+      // can't time the quiet window itself. It keeps recording activity, and the service worker,
+      // whose timers aren't throttled, polls settleProbe() until the page has been quiet enough.
+      if (document.visibilityState === 'hidden') {
+        armSettle({ max_ms });
+        Object.assign(owed, { since: begin, last, start, quiet_ms });
+        resolve({ hidden: true });
+        return;
+      }
       const mo = new MutationObserver((muts) => {
         if (isPageChange(muts)) last = performance.now();
       });
@@ -1337,6 +1346,18 @@
       if (from) tick();
       else setTimeout(tick, Math.min(16, quiet_ms));
     });
+  }
+
+  /** One check of a hidden page's settle (see settle()); disarms once it is done. */
+  function settleProbe() {
+    const o = owed;
+    if (!o?.quiet_ms) return { done: true, waitedMs: 0, capped: false };
+    const now = performance.now();
+    const busy = netStarts.some((t) => now - t < LONG_POLL_MS);
+    const quiet = !busy && now - o.last >= o.quiet_ms;
+    if (!quiet && now - o.since < o.max_ms) return { done: false };
+    disarmSettle();
+    return { done: true, waitedMs: Math.round(now - o.start), capped: !quiet };
   }
 
   function viewportInfo() {
@@ -1466,6 +1487,7 @@
     selectFocusedContents,
     settle,
     armSettle,
+    settleProbe,
     viewportInfo,
     performDrag,
     performUpload,

@@ -7,6 +7,7 @@
 - **Screenshots are paced by Chrome's real capture quota** (2 per 1-second window) instead of a fixed 510 ms gap, so a second screenshot soon after another no longer waits: ~220 → ~10–50 ms when taken 300 ms apart. More than two a second still wait for the next window; that limit is Chrome's.
 
 ### Fixed
+- **Covered, minimized or locked windows.** Chrome treats such a page as hidden: it runs the page's timers about once a second and stops drawing it. Actions there took 0.6–3 s to settle, because the settle timed itself with the page's timers; the service worker now keeps time for a hidden page (click: ~2 s → ~0.45 s in a minimized window). Trusted input hung there and typed nothing; it now works, with focus emulation on while the debugger is attached, as Playwright and DevTools MCP do. A screenshot Chrome can't take from the window now comes from DevTools instead, and when there is no frame at all (a page loaded in a minimized window) it fails in 5 s, saying why, instead of hanging.
 - `read_page` stops at 1,600 elements on huge pages and now says so, with how to narrow the read. Before, it stopped silently, even with a large `max_tokens`.
 - The MCP server reports its release version to clients instead of the bridge protocol version (1.0.0).
 

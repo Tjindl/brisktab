@@ -4,11 +4,13 @@ import { formatFullSnapshot, diffSnapshots } from '../shared/snapshot-diff.js';
 import { historySearch, bookmarksSearch, downloadsList, downloadsWait } from './browser-data.js';
 
 // Keep in sync with ENGINE_VERSION in content/dom-engine.js.
-const ENGINE_VERSION = '1.9.0';
+const ENGINE_VERSION = '1.10.0';
 
 // After an action, wait until the DOM is quiet this long (and fetches finished), capped at max.
 const ACTION_SETTLE = { quiet_ms: 50, max_ms: 2000 };
 const LOAD_SETTLE = { quiet_ms: 60, max_ms: 1500 };
+// How often the service worker checks a hidden page's settle (see workerSettle).
+const SETTLE_POLL_MS = 20;
 // Tools that never act on a page's content, so they don't need a page load to settle first.
 // navigate replaces the page, so settling the old one would be wasted.
 const NO_SETTLE_TOOLS = new Set([
@@ -145,11 +147,15 @@ export class ToolExecutor {
             }
             // Chrome drops exceptions thrown here, so engine errors travel back as data.
             try {
-              if (a?.__presettle) await engine.settle(a.__presettle);
+              if (a?.__presettle) {
+                const pre = await engine.settle(a.__presettle);
+                if (pre?.hidden) return { __btHidden: true };
+              }
               const settleOpts = a?.__settle;
               const value = await engine[m](a);
               if (settleOpts) {
                 const st = await engine.settle(settleOpts);
+                if (st?.hidden) return { __btOk: true, value, __btSettleHidden: true };
                 if (value && typeof value === 'object') value.settledMs = st.waitedMs;
               }
               return { __btOk: true, value };
@@ -161,6 +167,22 @@ export class ToolExecutor {
         })
       );
 
+    // A hidden page left its settle to the service worker (see the engine's settle()).
+    const finish = async (r) => {
+      if (r.__btHidden) {
+        await this.workerSettle(tabId);
+        const { __presettle, ...rest } = args;
+        return this.callDom(tabId, method, rest, { timeoutMs });
+      }
+      const value = r.value;
+      if (r.__btSettleHidden || (method === 'settle' && value?.hidden)) {
+        const st = await this.workerSettle(tabId);
+        if (method === 'settle') return st;
+        if (value && typeof value === 'object') value.settledMs = st.waitedMs;
+      }
+      return value;
+    };
+
     // Fast path: 1 single IPC call if already injected!
     if (this.injectedTabs.has(tabId)) {
       let fast;
@@ -169,7 +191,7 @@ export class ToolExecutor {
       } catch {
         // fall through to full inject
       }
-      if (fast?.result?.__btOk) return fast.result.value;
+      if (fast?.result?.__btOk || fast?.result?.__btHidden) return finish(fast.result);
       if (fast?.result?.__btError) throw new Error(fast.result.__btError);
       this.injectedTabs.delete(tabId);
     }
@@ -177,8 +199,17 @@ export class ToolExecutor {
     await withTimeout(this.ensureInjected(tabId, { monitor: false }));
     const [res] = await run();
     if (res?.result?.__btError) throw new Error(res.result.__btError);
-    if (res?.result?.__btOk) return res.result.value;
+    if (res?.result?.__btOk || res?.result?.__btHidden) return finish(res.result);
     throw new Error(`DOM engine method "${method}" unavailable after injection`);
+  }
+
+  /** Time a hidden page's settle from here; the page records activity, settleProbe judges it. */
+  async workerSettle(tabId) {
+    for (;;) {
+      await sleep(SETTLE_POLL_MS);
+      const p = await this.callDom(tabId, 'settleProbe', {}).catch(() => ({ done: true, waitedMs: 0, capped: true }));
+      if (p.done) return p;
+    }
   }
 
   async ensureSessionGroup(sessionId, tabId) {

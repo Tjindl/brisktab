@@ -32,6 +32,12 @@ export class CdpManager {
     if (this.attachedTabs.has(tabId)) return false;
     await chrome.debugger.attach({ tabId }, '1.3');
     this.attachedTabs.add(tabId);
+    // In a covered or minimized window the page is hidden, and Chrome never acknowledges a
+    // dispatched mouse move there, so real input hangs. Focus emulation makes the page act focused
+    // and visible while attached (as Playwright and DevTools MCP do); detaching ends it.
+    await chrome.debugger
+      .sendCommand({ tabId }, 'Emulation.setFocusEmulationEnabled', { enabled: true })
+      .catch(() => {});
     return true;
   }
 

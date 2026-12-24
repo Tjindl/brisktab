@@ -14,7 +14,7 @@ const inFlight = new Map(); // seq -> { tool, args, tabId, startedAt, tabTitle, 
 let inFlightSeq = 0; // id -> { id, tool, domain, url, args, reason, createdAt, resolve, reject, timer }
 
 const cdp = new CdpManager();
-const media = new MediaManager();
+const media = new MediaManager({ cdp });
 const recorder = new ActionRecorder();
 const executor = new ToolExecutor({
   cdp,
