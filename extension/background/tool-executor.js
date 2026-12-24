@@ -122,6 +122,17 @@ export class ToolExecutor {
     return tab;
   }
 
+  /**
+   * Install the network monitor as soon as an agent navigation commits, before the page's load
+   * handlers run: the settle can then wait for the requests a page starts by itself after load,
+   * which is how most apps fetch their content. Only tabs the agent navigates get it.
+   */
+  injectMonitorEarly(tabId) {
+    chrome.scripting
+      .executeScript({ target: { tabId }, world: 'MAIN', files: ['content/page-monitor.js'], injectImmediately: true })
+      .catch(() => {});
+  }
+
   async callDom(tabId, method, args = {}, { timeoutMs = 8000 } = {}) {
     // A page load this tab still owes a settle: do it in the same call, before the method runs.
     if (this.pendingSettle.delete(tabId)) {
@@ -265,7 +276,10 @@ export class ToolExecutor {
       handle(kind);
     };
     const handle = (kind) => {
-      if (kind === 'committed') committed = true;
+      if (kind === 'committed') {
+        committed = true;
+        this.injectMonitorEarly(targetId);
+      }
       if (kind === 'error') return finish(kind);
       // A same-document navigation only ends the wait if no cross-document load is in progress.
       if (kind === 'samedoc') return committed ? undefined : finish(kind);

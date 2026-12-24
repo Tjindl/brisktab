@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Fetch render</title></head>
+<body>
+<h1>Orders</h1>
+<ul id="orders"><li>Loading…</li></ul>
+<!-- An image, as real pages have, so load fires a little after the page commits. -->
+<img alt="" width="1" height="1" src="/api/slow?ms=40">
+<script>
+  // Loads its content from the server after the page has loaded, as most web apps do.
+  addEventListener('load', async () => {
+    await fetch('/api/slow?ms=300');
+    document.getElementById('orders').innerHTML = '<li>Order 1</li><li>Order 2</li>';
+    const p = document.createElement('p');
+    p.textContent = 'Loaded from the server';
+    document.body.append(p);
+  });
+</script>
+</body>
+</html>

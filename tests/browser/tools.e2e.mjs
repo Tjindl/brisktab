@@ -149,6 +149,13 @@ test('navigate: the next action sees a page that kept rendering after load', { s
   assert.match(text, /Row 12/);
 });
 
+test('navigate: the next read waits for content the page fetches after load', { skip }, async () => {
+  await h.call('navigate', { tab_id: tabId, url: `${h.baseUrl}/fetch-render.html` });
+  const { text } = await h.call('extract_text', { tab_id: tabId });
+  assert.match(text, /Loaded from the server/);
+  assert.match(text, /Order 2/);
+});
+
 test('upload_file: local paths into a file input, onto a drop zone, and from a screenshot', { skip }, async () => {
   const { text } = await fresh();
   const a = path.join(h.tmp, 'notes.txt');

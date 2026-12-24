@@ -8,6 +8,7 @@
 
 ### Fixed
 - **Covered, minimized or locked windows.** Chrome treats such a page as hidden: it runs the page's timers about once a second and stops drawing it. Actions there took 0.6–3 s to settle, because the settle timed itself with the page's timers; the service worker now keeps time for a hidden page (click: ~2 s → ~0.45 s in a minimized window). Trusted input hung there and typed nothing; it now works, with focus emulation on while the debugger is attached, as Playwright and DevTools MCP do. A screenshot Chrome can't take from the window now comes from DevTools instead, and when there is no frame at all (a page loaded in a minimized window) it fails in 5 s, saying why, instead of hanging.
+- **Reads after navigate wait for content the page fetches after load**, which is how most apps load their data. Before, the next read could see "Loading…".
 - `read_page` stops at 1,600 elements on huge pages and now says so, with how to narrow the read. Before, it stopped silently, even with a large `max_tokens`.
 - The MCP server reports its release version to clients instead of the bridge protocol version (1.0.0).
 

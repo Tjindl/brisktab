@@ -43,6 +43,12 @@ test('hidden window: an action still settles in normal time and sees the result'
   assert.ok(ms < 450, `click took ${Math.round(ms)} ms`);
 });
 
+test('hidden window: the read after navigate waits for content the page fetches after load', { skip }, async () => {
+  await open('fetch-render.html');
+  const { value } = await timed(h.call('extract_text', { tab_id: tabId }));
+  assert.match(value.text, /Loaded from the server/);
+});
+
 test('hidden window: trusted typing reaches a rich editor', { skip }, async () => {
   await open('chat.html');
   const { value: res, ms } = await timed(
