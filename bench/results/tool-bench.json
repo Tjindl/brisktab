@@ -1,0 +1,519 @@
+{
+  "reps": 15,
+  "thinkMs": 1000,
+  "startedAt": "2026-12-24T04:36:12.332Z",
+  "backends": {
+    "brisktab": {
+      "label": "Brisktab 1.5.0",
+      "ops": {
+        "navigate": {
+          "label": "Navigate (page load)",
+          "n": 15,
+          "median": 35.20758399999977,
+          "p90": 38.90058299999964,
+          "min": 29.44499999999971,
+          "max": 40.26825000000099,
+          "calls": 1,
+          "bytes": 199,
+          "success": 1,
+          "errors": []
+        },
+        "navRead": {
+          "label": "Navigate, then read the page",
+          "n": 15,
+          "median": 110.69604200000322,
+          "p90": 113.6241250000021,
+          "min": 101.96962500000154,
+          "max": 115.5124160000014,
+          "calls": 2,
+          "bytes": 696,
+          "success": 1,
+          "errors": []
+        },
+        "snapshot": {
+          "label": "Read page (accessibility snapshot)",
+          "n": 15,
+          "median": 10.110583000001498,
+          "p90": 10.511374999994587,
+          "min": 4.614166999999725,
+          "max": 10.807333999997354,
+          "calls": 1,
+          "bytes": 497,
+          "success": 1,
+          "errors": []
+        },
+        "snapshotBig": {
+          "label": "Snapshot a large page, default output (2,000-row table)",
+          "n": 15,
+          "median": 55.50766699999804,
+          "p90": 82.95558300000266,
+          "min": 41.07970900001237,
+          "max": 104.11920799998916,
+          "calls": 1,
+          "bytes": 15603,
+          "success": 1,
+          "errors": [],
+          "complete": 0
+        },
+        "readAll": {
+          "label": "Read every row of a large page",
+          "n": 15,
+          "median": 29.43537500000093,
+          "p90": 70.91862499999115,
+          "min": 16.56745800000499,
+          "max": 82.13087500000256,
+          "calls": 1,
+          "bytes": 115653,
+          "success": 1,
+          "errors": []
+        },
+        "click": {
+          "label": "Click a button (ref from snapshot)",
+          "n": 15,
+          "median": 60.29545799999323,
+          "p90": 74.66000000000349,
+          "min": 56.563666999994894,
+          "max": 75.2280000000028,
+          "calls": 1,
+          "bytes": 208,
+          "success": 1,
+          "errors": []
+        },
+        "clickNet": {
+          "label": "Click a button that sends a request (Save)",
+          "n": 15,
+          "median": 127.22895900000003,
+          "p90": 130.6529589999991,
+          "min": 122.78729199999361,
+          "max": 130.79883300000802,
+          "calls": 1,
+          "bytes": 211,
+          "success": 1,
+          "errors": []
+        },
+        "clickByText": {
+          "label": "Click a button by its text (no snapshot)",
+          "n": 15,
+          "median": 63.711499999975786,
+          "p90": 79.67987500000163,
+          "min": 55.400416999997105,
+          "max": 80.47979099999066,
+          "calls": 1,
+          "bytes": 239,
+          "success": 1,
+          "errors": []
+        },
+        "type": {
+          "label": "Type 43 characters into an input",
+          "n": 15,
+          "median": 7.884665999998106,
+          "p90": 9.276292000024114,
+          "min": 2.6900000000023283,
+          "max": 9.607958999986295,
+          "calls": 1,
+          "bytes": 148,
+          "success": 1,
+          "errors": []
+        },
+        "trustedType": {
+          "label": "Type into a real-keyboard-only editor",
+          "n": 15,
+          "median": 12.311750000022585,
+          "p90": 13.85495800001081,
+          "min": 8.052999999985332,
+          "max": 16.89841600001091,
+          "calls": 1,
+          "bytes": 178,
+          "success": 1,
+          "errors": []
+        },
+        "form": {
+          "label": "Fill 4 fields and submit",
+          "n": 15,
+          "median": 121.73604200000409,
+          "p90": 140.79725000000326,
+          "min": 113.25887499999953,
+          "max": 149.62750000000233,
+          "calls": 1,
+          "bytes": 168,
+          "success": 1,
+          "errors": []
+        },
+        "screenshot": {
+          "label": "Screenshot (viewport)",
+          "n": 15,
+          "median": 54.318333000002895,
+          "p90": 62.17883299998357,
+          "min": 39.74712499999441,
+          "max": 63.28549999999814,
+          "calls": 1,
+          "bytes": 26206,
+          "success": 1,
+          "errors": []
+        },
+        "evaluate": {
+          "label": "Run JavaScript (document.title)",
+          "n": 15,
+          "median": 5.81045799999265,
+          "p90": 7.34170799999265,
+          "min": 2.893917000037618,
+          "max": 8.916999999986729,
+          "calls": 1,
+          "bytes": 93,
+          "success": 1,
+          "errors": []
+        },
+        "drag": {
+          "label": "HTML5 drag and drop",
+          "n": 15,
+          "median": 73.18912500003353,
+          "p90": 88.4607079999987,
+          "min": 66.46937500004424,
+          "max": 89.53029199998127,
+          "calls": 1,
+          "bytes": 252,
+          "success": 1,
+          "errors": []
+        }
+      },
+      "browser": "Chrome/153.0.8010.12"
+    },
+    "devtools": {
+      "label": "Chrome DevTools MCP 1.12.0",
+      "ops": {
+        "navigate": {
+          "label": "Navigate (page load)",
+          "n": 15,
+          "median": 138.06687500001863,
+          "p90": 141.02395800000522,
+          "min": 129.89741700002924,
+          "max": 196.83666600001743,
+          "calls": 1,
+          "bytes": 180,
+          "success": 1,
+          "errors": []
+        },
+        "navRead": {
+          "label": "Navigate, then read the page",
+          "n": 15,
+          "median": 142.06495799997356,
+          "p90": 150.76825000002282,
+          "min": 122.31075000000419,
+          "max": 152.3005000000121,
+          "calls": 2,
+          "bytes": 1171,
+          "success": 1,
+          "errors": []
+        },
+        "snapshot": {
+          "label": "Read page (accessibility snapshot)",
+          "n": 15,
+          "median": 5.481584000008297,
+          "p90": 6.586290999999619,
+          "min": 4.640457999994396,
+          "max": 6.7182080000056885,
+          "calls": 1,
+          "bytes": 991,
+          "success": 1,
+          "errors": []
+        },
+        "snapshotBig": {
+          "label": "Read a large page (2,000-row table)",
+          "n": 15,
+          "median": 725.1318750000064,
+          "p90": 750.4489159999939,
+          "min": 705.2408750000031,
+          "max": 750.9759579999954,
+          "calls": 1,
+          "bytes": 383800,
+          "success": 1,
+          "errors": []
+        },
+        "readAll": {
+          "label": "Read every row of a large page",
+          "n": 15,
+          "median": 725.45974999998,
+          "p90": 779.4800410000025,
+          "min": 661.1990410000435,
+          "max": 2976.026750000019,
+          "calls": 1,
+          "bytes": 383800,
+          "success": 1,
+          "errors": []
+        },
+        "click": {
+          "label": "Click a button (ref from snapshot)",
+          "n": 15,
+          "median": 249.91287499997998,
+          "p90": 371.99554199998965,
+          "min": 242.07974999997532,
+          "max": 439.4423330000136,
+          "calls": 1,
+          "bytes": 62,
+          "success": 1,
+          "errors": []
+        },
+        "clickNet": {
+          "label": "Click a button that sends a request (Save)",
+          "n": 15,
+          "median": 251.9324590000033,
+          "p90": 254.25458300000173,
+          "min": 246.93508300000394,
+          "max": 256.43283299999894,
+          "calls": 1,
+          "bytes": 62,
+          "success": 1,
+          "errors": []
+        },
+        "type": {
+          "label": "Type 43 characters into an input",
+          "n": 15,
+          "median": 265.54349999999977,
+          "p90": 267.86479199999303,
+          "min": 257.02529199999117,
+          "max": 269.8355420000007,
+          "calls": 1,
+          "bytes": 62,
+          "success": 1,
+          "errors": []
+        },
+        "trustedType": {
+          "label": "Type into a real-keyboard-only editor",
+          "n": 15,
+          "median": 501.22079199994914,
+          "p90": 511.6352079999633,
+          "min": 483.3954579999554,
+          "max": 562.866250000021,
+          "calls": 2,
+          "bytes": 147,
+          "success": 1,
+          "errors": []
+        },
+        "form": {
+          "label": "Fill 4 fields and submit",
+          "n": 15,
+          "median": 589.3768750000163,
+          "p90": 617.603959,
+          "min": 562.8016669999924,
+          "max": 622.3327920000011,
+          "calls": 2,
+          "bytes": 121,
+          "success": 1,
+          "errors": []
+        },
+        "screenshot": {
+          "label": "Screenshot (viewport)",
+          "n": 15,
+          "median": 34.91558299999451,
+          "p90": 38.60970800000359,
+          "min": 30.304583999997703,
+          "max": 41.34641699999338,
+          "calls": 1,
+          "bytes": 130914,
+          "success": 1,
+          "errors": []
+        },
+        "evaluate": {
+          "label": "Run JavaScript (document.title)",
+          "n": 15,
+          "median": 207.63562499999534,
+          "p90": 209.6198340000119,
+          "min": 204.98683400001028,
+          "max": 209.87100000001374,
+          "calls": 1,
+          "bytes": 94,
+          "success": 1,
+          "errors": []
+        },
+        "drag": {
+          "label": "HTML5 drag and drop",
+          "n": 15,
+          "median": 335.8798330000136,
+          "p90": 346.6623339999933,
+          "min": 324.06649999995716,
+          "max": 355.54300000006333,
+          "calls": 1,
+          "bytes": 58,
+          "success": 1,
+          "errors": []
+        }
+      }
+    },
+    "playwright": {
+      "label": "Playwright MCP 0.0.88 + Playwright Extension 0.7.0",
+      "ops": {
+        "navigate": {
+          "label": "Navigate (page load)",
+          "n": 15,
+          "median": 47.269791999977315,
+          "p90": 53.636083999997936,
+          "min": 37.09812499998952,
+          "max": 56.787833000009414,
+          "calls": 1,
+          "bytes": 288,
+          "success": 1,
+          "errors": []
+        },
+        "navRead": {
+          "label": "Navigate, then read the page",
+          "n": 15,
+          "median": 52.50308400000358,
+          "p90": 144.15770799999882,
+          "min": 48.395416999999725,
+          "max": 688.0553750000036,
+          "calls": 2,
+          "bytes": 1526,
+          "success": 1,
+          "errors": []
+        },
+        "snapshot": {
+          "label": "Read page (accessibility snapshot)",
+          "n": 15,
+          "median": 4.402874999999767,
+          "p90": 4.989291999983834,
+          "min": 3.7572090000030585,
+          "max": 5.872249999985797,
+          "calls": 1,
+          "bytes": 1238,
+          "success": 1,
+          "errors": []
+        },
+        "snapshotBig": {
+          "label": "Read a large page (2,000-row table)",
+          "n": 15,
+          "median": 279.11425000001327,
+          "p90": 291.891082999995,
+          "min": 269.5455839999777,
+          "max": 383.50391699999454,
+          "calls": 1,
+          "bytes": 715664,
+          "success": 1,
+          "errors": []
+        },
+        "readAll": {
+          "label": "Read every row of a large page",
+          "n": 15,
+          "median": 313.0122090000659,
+          "p90": 317.2339159999974,
+          "min": 289.3516660000896,
+          "max": 325.33787500008475,
+          "calls": 1,
+          "bytes": 715664,
+          "success": 1,
+          "errors": []
+        },
+        "click": {
+          "label": "Click a button (ref from snapshot)",
+          "n": 15,
+          "median": 558.8351250000123,
+          "p90": 562.8973750000005,
+          "min": 544.5390839999891,
+          "max": 563.4891660000139,
+          "calls": 1,
+          "bytes": 579,
+          "success": 1,
+          "errors": []
+        },
+        "clickNet": {
+          "label": "Click a button that sends a request (Save)",
+          "n": 15,
+          "median": 6066.294416999997,
+          "p90": 6077.369084000005,
+          "min": 6047.900541999959,
+          "max": 6193.484041000018,
+          "calls": 1,
+          "bytes": 547,
+          "success": 1,
+          "errors": []
+        },
+        "type": {
+          "label": "Type 43 characters into an input",
+          "n": 15,
+          "median": 25.863624999998137,
+          "p90": 29.478833000001032,
+          "min": 23.28112500003772,
+          "max": 29.795208000054117,
+          "calls": 1,
+          "bytes": 179,
+          "success": 1,
+          "errors": []
+        },
+        "trustedType": {
+          "label": "Type into a real-keyboard-only editor",
+          "n": 15,
+          "median": 24.748791999998502,
+          "p90": 30.043124999967404,
+          "min": 21.710416999994777,
+          "max": 31.59270799998194,
+          "calls": 1,
+          "bytes": 173,
+          "success": 1,
+          "errors": []
+        },
+        "form": {
+          "label": "Fill 4 fields and submit",
+          "n": 15,
+          "median": 606.9749580000062,
+          "p90": 618.7890419999603,
+          "min": 599.203833000036,
+          "max": 627.8524580000085,
+          "calls": 2,
+          "bytes": 1397,
+          "success": 1,
+          "errors": []
+        },
+        "screenshot": {
+          "label": "Screenshot (viewport)",
+          "n": 15,
+          "median": 30.788375000003725,
+          "p90": 36.81670899997698,
+          "min": 26.49820799997542,
+          "max": 37.98454200004926,
+          "calls": 1,
+          "bytes": 29492,
+          "success": 1,
+          "errors": []
+        },
+        "evaluate": {
+          "label": "Run JavaScript (document.title)",
+          "n": 15,
+          "median": 508.6056250000256,
+          "p90": 510.84304200002225,
+          "min": 505.4276250000112,
+          "max": 511.5057909999741,
+          "calls": 1,
+          "bytes": 141,
+          "success": 1,
+          "errors": []
+        },
+        "drag": {
+          "label": "HTML5 drag and drop",
+          "n": 15,
+          "median": 601.3952909999643,
+          "p90": 610.8005829999456,
+          "min": 594.4504590000142,
+          "max": 619.9341249999707,
+          "calls": 1,
+          "bytes": 651,
+          "success": 1,
+          "errors": []
+        }
+      }
+    }
+  },
+  "finishedAt": "2026-12-24T04:54:06.563Z",
+  "competitorRuns": {
+    "note": "Chrome DevTools MCP and Playwright MCP: for each operation, the lowest median of their valid runs (their code was the same in each), so load on the test machine never counts against them. Brisktab: this run only.",
+    "runs": [
+      "2026-12-23T08:04:05.074Z",
+      "2026-12-24T04:36:12.332Z",
+      "2026-12-24T04:55:30.024Z"
+    ]
+  },
+  "machine": {
+    "cpu": "Apple M3 Pro",
+    "cores": 11,
+    "memGB": 18,
+    "os": "macOS 27.0"
+  }
+}
