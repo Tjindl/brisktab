@@ -8,7 +8,7 @@ this page explains how they were measured and what they do and don't show.
 
 | Tool | How it reaches the browser | Version tested |
 |---|---|---|
-| **Brisktab** | This repository: Chrome extension + local MCP bridge | 1.4.0 |
+| **Brisktab** | This repository: Chrome extension + local MCP bridge | 1.5.0 |
 | **Antigravity built-in browser tools** | `browser_*` tools built into the Antigravity agent, the approach Antigravity uses without Brisktab | not measured, see below |
 | **Chrome DevTools MCP** | Google's MCP server, attached to a running Chrome over remote debugging (what Antigravity's `/browser` setup does) | 1.12.0 |
 | **Playwright MCP, extension mode** | Microsoft's MCP server driving your Chrome through its "Playwright MCP Bridge" extension | MCP 0.0.88, extension 0.7.0 |

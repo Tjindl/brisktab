@@ -1,6 +1,6 @@
 {
   "name": "brisktab",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "High-performance Chrome MV3 extension + zero-dependency MCP bridge for AI agents (any MCP client, with a ready-made Google Antigravity plugin) with incremental snapshot diffing, batch actions, Shadow DOM piercing, Set-of-Marks screenshots, and granular permissions.",
   "author": "Tushar Jindal",
   "homepage": "https://tjindl.github.io/brisktab/",

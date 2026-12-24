@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.5.0
 
 ### Faster
 - **Navigate returns once the page has loaded** (89 → 17 ms, `npm run bench`). The page is still settled before the agent's next action on it, counting the time the agent spent thinking, so in practice that wait is gone too: navigate, one second, then `read_page` went from ~105 to ~38 ms. An action sent straight after navigate waits as before.

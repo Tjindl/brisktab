@@ -1,7 +1,7 @@
 {
   "name": "brisktab",
   "displayName": "Brisktab",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "High-speed local Chrome MV3 extension + MCP bridge with incremental snapshot diffs, turbo batch actions, Shadow DOM piercing, Set-of-Marks screenshots, and granular safety controls.",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [

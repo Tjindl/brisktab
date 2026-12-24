@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { Cdp, findChromium, launchHarness } from '../tests/browser/harness.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PACKAGE_VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const need = (name) => {
   const v = process.env[name];
@@ -69,7 +70,7 @@ async function launchChrome(extDir) {
 
 export const BACKENDS = {
   brisktab: {
-    label: 'Brisktab 1.4.0',
+    label: `Brisktab ${PACKAGE_VERSION}`,
     async start() {
       const h = await launchHarness({ headless: false });
       return {
