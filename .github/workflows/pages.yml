@@ -8,6 +8,8 @@ on:
       - 'site/**'
       - 'scripts/build-site.mjs'
       - 'server/tool-schemas.mjs'
+      - 'scripts/benchmark-chart.mjs'
+      - 'bench/results/tool-bench.json'
       - 'PRIVACY.md'
       - '.github/FUNDING.yml'
       - 'package.json'

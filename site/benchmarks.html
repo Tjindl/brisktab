@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brisktab benchmarks: speed and accuracy against DevTools MCP and Playwright MCP</title>
+<meta name="description" content="The same browser operations through Brisktab, Chrome DevTools MCP and Playwright MCP, each checked against what the page recorded. Medians, response sizes, method and raw data." />
+<meta property="og:title" content="Brisktab benchmarks" />
+<meta property="og:description" content="Brisktab against Chrome DevTools MCP and Playwright MCP: time per operation, text sent to the model, and whether each call did what it said." />
+<meta property="og:image" content="assets/og.png" />
+<link rel="icon" href="assets/icon-128.png" />
+<link rel="stylesheet" href="assets/site.css" />
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="28" height="28" />Brisktab</a>
+  <nav aria-label="Site">
+    <a href="docs.html">Docs</a>
+    <a href="docs.html#tools">Tools</a>
+    <a href="benchmarks.html" aria-current="page">Benchmarks</a>
+    <a href="privacy.html">Privacy</a>
+    <a href="https://github.com/Tjindl/brisktab">GitHub</a>
+  </nav>
+</header>
+
+<main id="main" class="bm">
+  <section aria-labelledby="bm-title">
+    <h1 id="bm-title">How Brisktab compares</h1>
+    <p class="lede">The same browser operations, run through Brisktab and the two other common ways to give an AI agent Chrome: Chrome DevTools MCP, and Playwright MCP with its browser extension. Same machine, same pages, one tool at a time. Every call was checked against what the page itself recorded, so a fast call that did nothing counts as a failure.</p>
+    <!-- BENCHMARK -->
+  </section>
+
+  <section aria-labelledby="bm-why">
+    <h2 id="bm-why">Where the differences come from</h2>
+    <ul class="points">
+      <li><strong>Brisktab waits for the page, not for a timer.</strong> An action returns once the DOM has been quiet for 50 ms and the requests it started have finished. Playwright MCP waits 500 ms after every action, then for any requests, then another 500 ms; in extension mode a click that sends a request took about 6 seconds. Chrome DevTools MCP waits until the DOM has been unchanged for 100 ms, which puts most of its actions near 250 ms.</li>
+      <li><strong>Less text for the model to read.</strong> Brisktab lists the elements an agent can act on, and later reads send only what changed. The other two return the page's full accessibility tree: 384 KB and 716 KB for a 2,000-row table. Every byte becomes model context, which costs tokens and time.</li>
+      <li><strong>Where Brisktab is slower.</strong> Screenshots go through Chrome's extension capture API, which allows two captures a second, and are scaled so image pixels match click coordinates. Reading a small page takes about 10 ms against their 4–5 ms, a few milliseconds either way. When an agent reads a page the instant it opens, Brisktab first waits for the page to finish rendering; after a normal model turn that wait is already over.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bm-how">
+    <h2 id="bm-how">How it was measured</h2>
+    <ul class="points">
+      <li><strong>No personal data.</strong> Each tool got a fresh Chrome for Testing profile and local pages filled with made-up data. Nothing touched a real account or site.</li>
+      <li><strong>Each tool's own interface.</strong> A small client called each tool's MCP server the way an agent does, using the call an agent would pick. When a tool needs two calls for something, both are timed.</li>
+      <li><strong>Checked, not trusted.</strong> The pages record clicks, typed values, submitted forms and drops. The harness read those records over a separate DevTools connection after every call.</li>
+      <li><strong>Medians.</strong> One warm-up, then <!-- BENCHMARK_REPS --> timed runs per operation, with the page reloaded before each and one second between calls, as an agent's own thinking time would leave.</li>
+      <li><strong>The benefit of the doubt goes to the other tools.</strong> Their code didn't change between our runs, so for each operation we show their best median from any run. Busy moments on the test machine can't make them look slower than they are. Brisktab's numbers all come from one run of version <span data-version>1.5.0</span>.</li>
+      <li><strong>Not covered here.</strong> These are tool timings with no model in the loop. How much sooner a whole agent task finishes also depends on the model; that comparison isn't published yet. Times are from one machine (<!-- BENCHMARK_MACHINE -->), so the ratios matter more than the absolute numbers.</li>
+    </ul>
+  </section>
+
+  <section aria-labelledby="bm-run">
+    <h2 id="bm-run">Run it yourself</h2>
+    <p>The harness, the test pages, the graders and the raw results are in <a href="https://github.com/Tjindl/brisktab/tree/main/bench">bench/</a>, with the full method in its README.</p>
+<pre><code>git clone https://github.com/Tjindl/brisktab.git
+cd brisktab
+node bench/tool-bench.mjs --reps 15</code></pre>
+  </section>
+</main>
+
+<footer class="foot">
+  <!-- SUPPORT -->
+  <p>Brisktab is open source under the <a href="https://github.com/Tjindl/brisktab/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
+  <p>An independent project, not affiliated with, endorsed by or sponsored by Google, Microsoft or Anthropic. Chrome and Google Antigravity are trademarks of Google LLC. Playwright is a trademark of Microsoft Corporation.</p>
+  <p class="links"><a href="docs.html">Docs</a> <a href="privacy.html">Privacy</a> <a href="https://github.com/Tjindl/brisktab/issues">Report a problem</a></p>
+</footer>
+</body>
+</html>

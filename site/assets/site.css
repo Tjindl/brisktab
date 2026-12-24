@@ -17,6 +17,7 @@
   --amber: #8a5a00;
   --amber-bg: #fff4dc;
   --stop: #d3352f;
+  --bm-other: #80869e; /* benchmark: the other tools, beside the --signal accent (palette-checked) */
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --measure: 66ch;
@@ -38,6 +39,7 @@
     --amber: #f3c56b;
     --amber-bg: #2d2412;
     --stop: #ff6b63;
+    --bm-other: #6f7591;
   }
 }
 
@@ -239,4 +241,37 @@ main > section + section { border-top: 1px solid var(--rule); }
 }
 @media (prefers-reduced-motion: reduce) {
   .demo.acting .pulse { animation: none; }
+}
+
+/* ---- benchmarks */
+.bm h1 { font-size: clamp(34px, 4.6vw, 52px); font-weight: 720; letter-spacing: -0.035em; margin-bottom: 0.4em; }
+.bm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0 32px; margin: 36px 0 8px; }
+.bm-stats div { border-top: 1px solid var(--rule); padding-top: 14px; display: flex; flex-direction: column-reverse; justify-content: flex-end; }
+.bm-stats dt { color: var(--muted); font-size: 15px; line-height: 1.4; }
+.bm-stats dd { margin: 0 0 4px; font-size: clamp(34px, 4vw, 48px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+.bm-stats.compact { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 32px; margin: 0; }
+.bm-stats.compact dd { font-size: 40px; }
+.bm-verified { color: var(--muted); font-size: 15px; margin-top: 14px; }
+.bm-figure { margin: 44px 0 0; overflow-x: auto; }
+.bm-figure svg { display: block; width: 100%; height: auto; min-width: 720px; }
+.bm-figure svg g:hover text { fill: var(--signal); }
+.bm-details { margin-top: 32px; }
+.bm-details summary { cursor: pointer; color: var(--signal); font-weight: 600; }
+.bm-table { border-collapse: collapse; width: 100%; margin-top: 22px; font-variant-numeric: tabular-nums; font-size: 15px; }
+.bm-table caption { text-align: left; font-weight: 650; padding-bottom: 6px; }
+.bm-table th, .bm-table td { text-align: right; padding: 8px 10px; border-bottom: 1px solid var(--rule); font-weight: 400; }
+.bm-table th:first-child, .bm-table thead th:first-child { text-align: left; padding-left: 0; }
+.bm-table thead th { color: var(--muted); font-size: 13px; vertical-align: bottom; }
+.bm-calls, .bm-fail { color: var(--muted); font-size: 13px; }
+.bm .points { max-width: var(--measure); }
+.bm-narrow { display: none; }
+/* Phones get the table instead of charts that would need sideways scrolling. */
+@media (max-width: 700px) {
+  .bm-figure, .bm-details { display: none; }
+  .bm-narrow { display: block; }
+  .bm-table { font-size: 13px; }
+  .bm-table th, .bm-table td { padding: 7px 4px; }
+}
+@media (max-width: 860px) {
+  .bm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 24px; }
 }

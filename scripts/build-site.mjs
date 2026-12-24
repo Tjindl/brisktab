@@ -5,13 +5,15 @@
  *   - stamps the version from package.json,
  *   - generates the tool reference in docs.html from server/tool-schemas.mjs, so the docs list
  *     exactly the tools and parameters the MCP server sends,
- *   - renders PRIVACY.md as privacy.html (the Chrome Web Store needs a public policy URL).
+ *   - renders PRIVACY.md as privacy.html (the Chrome Web Store needs a public policy URL),
+ *   - draws the benchmark page and the landing page's summary from bench/results/tool-bench.json.
  * Zero dependencies, like the rest of the project.
  */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOL_SCHEMAS } from '../server/tool-schemas.mjs';
+import { benchmarkView, benchmarkHtml, statsHtml } from './benchmark-chart.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'site');
@@ -168,6 +170,15 @@ const stamp = (html) => html.replace(/<span data-version>[^<]*<\/span>/g, `<span
 for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.html'))) {
   const p = path.join(out, f);
   let html = stamp(fs.readFileSync(p, 'utf8')).replace('<!-- SUPPORT -->', supportHtml());
+  if (f === 'benchmarks.html' || f === 'index.html') {
+    const marker = f === 'index.html' ? '<!-- BENCHMARK_SUMMARY -->' : '<!-- BENCHMARK -->';
+    if (!html.includes(marker)) throw new Error(`${f} lost its ${marker} marker`);
+    const view = benchmarkView();
+    html = html
+      .replace(marker, f === 'index.html' ? statsHtml(view, { compact: true }) : benchmarkHtml(view))
+      .replace('<!-- BENCHMARK_REPS -->', String(view.reps))
+      .replace('<!-- BENCHMARK_MACHINE -->', view.machine ? `${view.machine}, ${view.date}` : view.date);
+  }
   if (f === 'docs.html') {
     if (!html.includes('<!-- TOOLS -->')) throw new Error('docs.html lost its <!-- TOOLS --> marker');
     html = html.replace('<!-- TOOLS -->', toolsHtml());

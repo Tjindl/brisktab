@@ -18,6 +18,7 @@
   <nav aria-label="Site">
     <a href="docs.html">Docs</a>
     <a href="docs.html#tools">Tools</a>
+    <a href="benchmarks.html">Benchmarks</a>
     <a href="privacy.html">Privacy</a>
     <a href="https://github.com/Tjindl/brisktab">GitHub</a>
   </nav>
@@ -84,17 +85,11 @@
         <h2 id="speed">Fast where agents wait</h2>
         <p>Every action returns as soon as the page has settled: the DOM has been quiet for 50 ms and the requests the action started have finished. The agent doesn't sleep blindly, and the next read sees the result.</p>
         <p>Page reads send only what changed since the last read, and a known flow runs as a single <code>batch_actions</code> call instead of a turn per click.</p>
+        <p><a class="btn" href="benchmarks.html">See the full benchmark</a></p>
       </div>
-      <table class="numbers">
-        <caption>Median time per call, measured with <code>npm run bench</code> on a local page</caption>
-        <tbody>
-          <tr><th scope="row">Read the page</th><td>1 ms</td></tr>
-          <tr><th scope="row">Screenshot</th><td>22 ms</td></tr>
-          <tr><th scope="row">Click, including settle</th><td>56 ms</td></tr>
-          <tr><th scope="row">Navigate, same site</th><td>96 ms</td></tr>
-          <tr><th scope="row">Four steps in one batch</th><td>113 ms</td></tr>
-        </tbody>
-      </table>
+      <div>
+        <!-- BENCHMARK_SUMMARY -->
+      </div>
     </div>
   </section>
 
