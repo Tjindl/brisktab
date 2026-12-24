@@ -8,6 +8,8 @@
  * Writes bench/results/tool-bench.json.
  */
 import fs from 'node:fs';
+import os from 'node:os';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BACKENDS, pageEvents } from './backends.mjs';
@@ -182,7 +184,13 @@ const stats = (xs) => {
 
 const site = await startBenchServer();
 const url = `${site.base}/micro.html`;
-const out = { reps: REPS, thinkMs: THINK_MS, startedAt: new Date().toISOString(), backends: {} };
+const out = {
+  reps: REPS,
+  thinkMs: THINK_MS,
+  startedAt: new Date().toISOString(),
+  machine: { cpu: os.cpus()[0]?.model ?? 'unknown CPU', cores: os.cpus().length, memGB: Math.round(os.totalmem() / 2 ** 30), os: process.platform === 'darwin' ? `macOS ${execFileSync('sw_vers', ['-productVersion']).toString().trim()}` : `${os.type()} ${os.release()}` },
+  backends: {},
+};
 
 for (const id of ONLY) {
   const backend = BACKENDS[id];
@@ -193,6 +201,7 @@ for (const id of ONLY) {
   const res = (out.backends[id] = { label: backend.label, ops: {} });
   try {
     await c.init();
+    res.browser = (await started.cdp.send('Browser.getVersion').catch(() => null))?.product;
     const ctx = await ad.open(c, url);
     for (const op of OPS) {
       if (!ad[op.id]) continue;

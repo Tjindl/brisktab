@@ -45,6 +45,7 @@ if (fs.existsSync(R('tool-bench.json'))) {
   const ids = Object.keys(tb.backends);
   const opIds = [...new Set(ids.flatMap((id) => Object.keys(tb.backends[id].ops || {})))];
   P(`- Tool-level run: ${tb.startedAt.slice(0, 10)}, ${tb.reps} timed repetitions per operation after one warm-up${tb.thinkMs ? `, ${tb.thinkMs} ms between the previous call and each timed call` : ''}`);
+  if (tb.competitorRuns) P(`- ${tb.competitorRuns.note} Runs: ${tb.competitorRuns.runs.map((t) => t.slice(0, 16).replace('T', ' ')).join(', ')} UTC.`);
   P();
   P('## 1. Tool level: the same operation through each tool, no model involved');
   P();
