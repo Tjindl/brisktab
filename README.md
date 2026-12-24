@@ -2,6 +2,8 @@
 
 **Website and full docs: https://tjindl.github.io/brisktab/**
 
+**[Benchmarks](#benchmarks):** fastest of the three ways to give an agent Chrome on 9 of 12 operations, 5.2× faster than Chrome DevTools MCP and 4.0× faster than Playwright MCP on average.
+
 A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that lets AI agents drive your real Chrome. It works with any MCP client and ships a ready-made plugin for **Google Antigravity**. Inspired by how *Claude in Chrome* works and engineered to fix its biggest real-world bottlenecks (round-trip latency, token bloat, MV3 handshake drops, Chrome restart friction, and rigid permissions).
 
 ---
@@ -123,19 +125,16 @@ When an approval is waiting and no side panel is open, a system notification sho
 
 Every action settles before returning: it waits until the DOM has been quiet for 50 ms and any fetch/XHR the action started has finished (capped at 2 s), so the next read sees the result without blind sleeps. `navigate` and `tab_create` return as soon as the page has loaded and settle it before the next action on that tab instead, counting the time in between, so the agent's thinking time usually covers it.
 
-## Speed
+## Benchmarks
 
-Median latency per call from the MCP session side (daemon + WebSocket + extension + page), local fixture page, `npm run bench`:
+The same browser operations through Brisktab, Chrome DevTools MCP and Playwright MCP (with its browser extension), each call checked against what the page itself recorded. Brisktab is the fastest of the three on 9 of 12 operations: **5.2× faster than Chrome DevTools MCP and 4.0× faster than Playwright MCP** on average (geometric mean). It also sends 3.3× less text for a 2,000-row page. It is slower at screenshots (54 ms against 31–35 ms) and at reading a page the instant it opens.
 
-| Call | Before 1.2 | 1.2 |
-|---|---|---|
-| click (no side effects) | 137 ms | 56 ms |
-| screenshot | 82 ms | 21 ms |
-| navigate (same origin) | 170 ms | 94 ms |
-| 4-step `batch_actions` | 141 ms | 114 ms |
-| `read_page`, `find_elements`, `execute_js` | ~1 ms | ~1 ms |
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="site/assets/benchmark-dark.svg">
+  <img alt="Median time per operation and text returned to the agent, for Brisktab, Chrome DevTools MCP and Playwright MCP. Brisktab is fastest on 9 of 12 operations." src="site/assets/benchmark-light.svg">
+</picture>
 
-`press_key` now settles like other actions (~55 ms, previously 1 ms with no wait), so Enter/Escape results are visible on the next read.
+Full results, method and caveats: **https://tjindl.github.io/brisktab/benchmarks.html**. The harness, test pages and raw data are in [`bench/`](bench/README.md); run it with `node bench/tool-bench.mjs --reps 15`.
 
 ## Development & Tests
 
