@@ -27,10 +27,10 @@
     "node": ">=18.0.0"
   },
   "bin": {
-    "brisktab": "./bin/brisktab-setup.mjs",
-    "brisktab-mcp": "./bin/brisktab-mcp.mjs",
-    "brisktab-native-host": "./bin/brisktab-native-host.mjs",
-    "brisktab-setup": "./bin/brisktab-setup.mjs"
+    "brisktab": "bin/brisktab-setup.mjs",
+    "brisktab-mcp": "bin/brisktab-mcp.mjs",
+    "brisktab-native-host": "bin/brisktab-native-host.mjs",
+    "brisktab-setup": "bin/brisktab-setup.mjs"
   },
   "files": [
     "bin/",
