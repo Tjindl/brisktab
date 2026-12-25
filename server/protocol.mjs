@@ -49,11 +49,11 @@ export function ensureBridgeConfig() {
     }
   }
 
-  const wsPort = Number(process.env.BRISKTAB_PORT) || config?.wsPort || DEFAULT_WS_PORT;
-  const token =
-    process.env.BRISKTAB_TOKEN ||
-    config?.token ||
-    crypto.randomBytes(24).toString('hex');
+  // A damaged or hand-edited file can hold anything: a port that isn't one makes the bridge listen
+  // on a file named after it, and a short or non-string token is no protection. Replace those.
+  const wsPort = asPort(process.env.BRISKTAB_PORT) || asPort(config?.wsPort) || DEFAULT_WS_PORT;
+  const savedToken = typeof config?.token === 'string' && config.token.length >= 32 ? config.token : null;
+  const token = process.env.BRISKTAB_TOKEN || savedToken || crypto.randomBytes(24).toString('hex');
 
   const updated = {
     version: PROTOCOL_VERSION,
@@ -75,6 +75,12 @@ export function ensureBridgeConfig() {
   }
 
   return updated;
+}
+
+/** A TCP port number (1-65535) from a number or a numeric string, else null. */
+function asPort(value) {
+  const n = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;
+  return Number.isInteger(n) && n > 0 && n < 65536 ? n : null;
 }
 
 export function createId(prefix = 'req') {
