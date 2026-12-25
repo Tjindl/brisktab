@@ -1,9 +1,14 @@
 import fs from 'node:fs';
 import net from 'node:net';
 import crypto from 'node:crypto';
-import { URL } from 'node:url';
+import { URL, fileURLToPath } from 'node:url';
 import { LocalWebSocketServer } from './ws-server.mjs';
 import { ensureBridgeConfig, createId, PROTOCOL_VERSION } from './protocol.mjs';
+
+// Reported in /health so setup can tell a bridge left running from an older release.
+const PACKAGE_VERSION = JSON.parse(
+  fs.readFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), 'utf8')
+).version;
 
 function timingSafeEqualStr(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string') return false;
@@ -572,6 +577,8 @@ export class BridgeDaemon {
     return {
       ok: true,
       version: PROTOCOL_VERSION,
+      appVersion: PACKAGE_VERSION,
+      pid: process.pid,
       uptimeMs: Date.now() - this.startedAt,
       wsPort: this.wsServer?.port || this.wsPort,
       ipcPath: this.ipcPath,
