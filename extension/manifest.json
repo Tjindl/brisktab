@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Brisktab",
   "short_name": "Brisktab",
-  "version": "1.5.0",
+  "version": "1.6.0",
   "description": "Let AI agents drive your real Chrome over a fast local MCP bridge: batch actions, snapshot diffs, Set-of-Marks, safety controls.",
   "icons": {
     "16": "icons/icon-16.png",

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+### Setup in one command
+- **`npx brisktab setup`** replaces cloning the repo. It installs the bridge in `~/.brisktab` (out of npm's cache, which npm may clear), registers native messaging for the Chrome Web Store extension in every Chromium browser it finds, and adds Brisktab to the agents it finds once you say yes: Antigravity, Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI. It changes only Brisktab's own entry in their settings and leaves a file it can't parse alone.
+- **No token to paste.** The store extension connects by itself within seconds of setup, without restarting Chrome: in a real Chromium it connected 1.5 s after setup ran (`tests/browser/native.e2e.mjs`). On Windows, connect with the token as before.
+- **`npx brisktab doctor`** shows the bridge's version, native messaging and which agents have Brisktab. **`npx brisktab uninstall`** removes everything setup added.
+- **Updating** is `npx brisktab@latest setup`. It stops a bridge still running the old version, so the new one is used; before, an old bridge kept running until it was killed by hand.
+- The popup and side panel now point new users at `npx brisktab setup`, and say so instead of showing Chrome's "native messaging host not found" error.
+
+### Fixed
+- **Native messaging failed when Chrome was opened from the Dock.** The host was started through `#!/usr/bin/env node`, and Chrome started from the Dock has only the system PATH, without Homebrew's or nvm's Node, so the host never started. Setup now registers a small wrapper that names Node by absolute path.
+- Unknown setup options are reported instead of silently ignored.
+
 ## 1.5.0
 
 ### Faster
