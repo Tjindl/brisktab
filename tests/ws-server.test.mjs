@@ -132,3 +132,22 @@ test('LocalWebSocketServer handles real loopback auth, small/medium/large payloa
     await server.close();
   }
 });
+
+test('only loopback Host names are served, so a DNS-rebinding page cannot read the bridge', async () => {
+  const { isLoopbackHost } = await import('../server/ws-server.mjs');
+  for (const ok of ['127.0.0.1:19229', 'localhost:19229', 'LOCALHOST', '[::1]:19229', '127.0.0.1']) assert.equal(isLoopbackHost(ok), true, ok);
+  for (const bad of ['evil.example:19229', '127.0.0.1.evil.example', '', undefined, 'localhost.evil.example']) assert.equal(isLoopbackHost(bad), false, String(bad));
+
+  const { LocalWebSocketServer } = await import('../server/ws-server.mjs');
+  const srv = new LocalWebSocketServer({ host: '127.0.0.1', port: 0, onHttpRequest: (_req, res) => res.end('{"ok":true}') });
+  const { port } = await srv.listen();
+  try {
+    const http = await import('node:http');
+    const get = (host) =>
+      new Promise((resolve) => http.get({ host: '127.0.0.1', port, path: '/health', headers: { host } }, (res) => resolve(res.statusCode)));
+    assert.equal(await get(`127.0.0.1:${port}`), 200);
+    assert.equal(await get(`rebind.example:${port}`), 403);
+  } finally {
+    await srv.close();
+  }
+});

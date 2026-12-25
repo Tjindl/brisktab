@@ -34,6 +34,17 @@ function encodeFrame(opcode, payloadBuf) {
   return Buffer.concat([header, payloadBuf]);
 }
 
+/**
+ * The server only listens on loopback, but a web page can still reach it through DNS rebinding
+ * (its own domain re-pointed at 127.0.0.1), and would then read /health as same-origin. Such a
+ * request carries the page's domain in Host, so only loopback names are served.
+ */
+export function isLoopbackHost(hostHeader) {
+  const host = String(hostHeader || '').trim().toLowerCase();
+  const name = host.startsWith('[') ? host.slice(0, host.indexOf(']') + 1) : host.split(':')[0];
+  return name === '127.0.0.1' || name === 'localhost' || name === '[::1]';
+}
+
 export class WebSocketConnection extends EventEmitter {
   constructor(socket, req) {
     super();
@@ -201,6 +212,11 @@ export class LocalWebSocketServer extends EventEmitter {
     this.clients = new Set();
 
     this.httpServer = http.createServer((req, res) => {
+      if (!isLoopbackHost(req.headers.host)) {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ error: 'Forbidden' }));
+        return;
+      }
       if (this.onHttpRequest) {
         this.onHttpRequest(req, res);
         return;
@@ -241,6 +257,11 @@ export class LocalWebSocketServer extends EventEmitter {
   }
 
   _handleUpgrade(req, socket) {
+    if (!isLoopbackHost(req.headers.host)) {
+      socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');
+      socket.destroy();
+      return;
+    }
     const upgradeHeader = (req.headers.upgrade || '').toLowerCase();
     const wsKey = req.headers['sec-websocket-key'];
     if (upgradeHeader !== 'websocket' || !wsKey) {
