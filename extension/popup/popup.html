@@ -17,10 +17,11 @@
     <section class="setup hidden" id="setup">
       <h1>Connect Brisktab</h1>
       <ol class="steps">
-        <li>In the project folder, run <code>npm run setup</code>.</li>
-        <li>Paste the bridge token it printed (also in <code>~/.brisktab/bridge.json</code>).</li>
+        <li>In a terminal, run <code>npx brisktab setup</code>.</li>
+        <li>Brisktab connects by itself within a few seconds.</li>
       </ol>
       <div class="error hidden" id="err"></div>
+      <p class="muted">On Windows, or to connect with a token, paste the token setup printed:</p>
       <form class="token" id="tokenForm">
         <input class="input code" id="bridgeToken" type="password" placeholder="Bridge token" autocomplete="off" spellcheck="false" aria-label="Bridge token" />
         <button class="btn primary" type="submit">Connect</button>

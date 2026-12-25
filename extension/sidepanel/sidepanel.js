@@ -79,9 +79,13 @@ async function renderNow({ bridge, settings, current, recorder, gif }) {
   } else if (!bridge.connected) {
     now.dataset.state = 'offline';
     $('nowLine').textContent = 'Not connected to your agent';
-    $('nowWhen').textContent = bridge.lastError
-      ? `${bridge.lastError}. Check the bridge token in settings.`
-      : 'Run npm run setup, then paste the bridge token in settings.';
+    // Without a token the extension waits for native messaging, so Chrome's "host not
+    // found" error only means setup hasn't run yet.
+    $('nowWhen').textContent = !settings.token
+      ? 'Run npx brisktab setup in a terminal. Brisktab connects by itself.'
+      : bridge.lastError
+        ? `${bridge.lastError}. Check the bridge token in settings.`
+        : 'Check the bridge token in settings.';
   } else {
     now.dataset.state = 'idle';
     $('nowLine').textContent = 'Waiting for your agent';

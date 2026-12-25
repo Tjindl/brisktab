@@ -119,7 +119,7 @@ export class BridgeClient {
       this._updateState({
         connected: false,
         transport: 'disconnected',
-        lastError: 'Missing bridge token. Run `npm run setup` or paste token from ~/.brisktab/bridge.json.',
+        lastError: 'Missing bridge token. Run npx brisktab setup, or paste the token from ~/.brisktab/bridge.json',
       });
     }
   }
@@ -174,7 +174,7 @@ export class BridgeClient {
           .catch(() => false);
         reason = alive
           ? 'The bridge rejected this token. Copy it again from ~/.brisktab/bridge.json'
-          : "The bridge isn't running. Start your agent (it starts the bridge) or run npm run daemon";
+          : "The bridge isn't running. Start your agent (it starts the bridge) or run npx brisktab setup";
       }
 
       this._updateState({
