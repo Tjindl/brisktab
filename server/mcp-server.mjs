@@ -297,8 +297,10 @@ export class BrisktabMcpServer {
   }
 
   async _handleMessage(req) {
-    if (!req || typeof req !== 'object' || req.jsonrpc !== '2.0') {
-      return req?.id !== undefined ? rpcError(req.id, -32600, 'Invalid Request') : null;
+    // JSON that isn't a request object can't be a notification: answer it (id null), as JSON-RPC asks.
+    if (!req || typeof req !== 'object' || Array.isArray(req)) return rpcError(null, -32600, 'Invalid Request');
+    if (req.jsonrpc !== '2.0') {
+      return req.id !== undefined ? rpcError(req.id, -32600, 'Invalid Request') : null;
     }
 
     const { id, method, params } = req;

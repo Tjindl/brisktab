@@ -226,12 +226,16 @@ test('MCP: batches get one array reply, unknown protocol versions get a supporte
   stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2099-01-01', clientInfo: { name: 'claude-code', title: 'Claude Code' } } }) + '\n');
   stdin.write(JSON.stringify([{ jsonrpc: '2.0', id: 2, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 3, method: 'tools/list' }]) + '\n');
   stdin.write('{not json\n');
+  stdin.write('42\n[1, null]\n');
   await new Promise((r) => setTimeout(r, 50));
 
   assert.equal(lines.find((m) => m.id === 1).result.protocolVersion, '2025-11-25');
   const batch = lines.find(Array.isArray);
   assert.deepEqual(batch.map((m) => m.id), [2, 3], 'one reply per request, none for the notification');
   assert.ok(lines.some((m) => m.error?.code === -32700), 'a parse error is answered, not ignored');
+  // JSON that isn't a request object is answered too (JSON-RPC: Invalid Request, id null), one per batch item.
+  assert.equal(lines.filter((m) => !Array.isArray(m) && m.error?.code === -32600 && m.id === null).length, 1, 'a bare value');
+  assert.deepEqual(lines.filter(Array.isArray).at(-1).map((m) => [m.id, m.error?.code]), [[null, -32600], [null, -32600]], 'a batch of bare values');
   assert.deepEqual(named, ['Claude Code']);
 
   assert.equal(negotiateProtocolVersion('2025-06-18'), '2025-06-18');
