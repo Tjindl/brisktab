@@ -169,3 +169,43 @@ test('requests too big for one native message go in parts; an extension that can
   daemon.extensions.get('ext_n').meta = { version: '1.4.0' };
   await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's', tool: 'upload_file', args: big }), /too big to pass to this version of the Brisktab extension/);
 });
+
+test('bridges started at the same moment leave exactly one, and it can be reached', { skip: process.platform === 'win32', timeout: 60000 }, async () => {
+  const { spawn } = await import('node:child_process');
+  const script = new URL('../server/bridge-daemon.mjs', import.meta.url).pathname;
+  for (let round = 0; round < 3; round++) {
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-race-'));
+    const sock = path.join(home, 'bridge.sock');
+    // A socket file left by a bridge that crashed: every starter sees it as stale.
+    const stale = net.createServer().listen(sock);
+    await new Promise((r) => stale.once('listening', r));
+    stale.close();
+    fs.writeFileSync(sock, ''); // keep the path present, as a crash would
+    const port = 19960 + round;
+    const kids = [];
+    const logs = [];
+    for (let i = 0; i < 6; i++) {
+      const child = spawn(process.execPath, [script], { env: { ...process.env, BRISKTAB_HOME: home, BRISKTAB_PORT: String(port) } });
+      let err = '';
+      child.stderr.on('data', (d) => (err += d));
+      child.on('exit', () => logs.push(err));
+      kids.push(child);
+    }
+    try {
+      await new Promise((r) => setTimeout(r, 2500));
+      const running = kids.filter((k) => k.exitCode === null && k.signalCode === null);
+      assert.equal(running.length, 1, `round ${round}: one bridge keeps running`);
+      const reachable = await new Promise((resolve) => {
+        const c = net.createConnection(sock);
+        c.once('connect', () => (c.end(), resolve(true)));
+        c.once('error', () => resolve(false));
+      });
+      assert.ok(reachable, `round ${round}: its socket answers`);
+      assert.ok(!logs.some((l) => /failed to start/.test(l)), `round ${round}: losers exit quietly: ${logs.join('')}`);
+    } finally {
+      for (const k of kids) k.kill('SIGTERM');
+      await new Promise((r) => setTimeout(r, 200));
+      fs.rmSync(home, { recursive: true, force: true });
+    }
+  }
+});

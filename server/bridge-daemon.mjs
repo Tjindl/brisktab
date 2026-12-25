@@ -78,21 +78,37 @@ export class BridgeDaemon {
   }
 
   async start() {
-    // Clean up stale Unix socket file if needed
-    if (process.platform !== 'win32' && fs.existsSync(this.ipcPath)) {
-      const alive = await this._isIpcAlive();
-      if (alive) {
-        throw Object.assign(new Error(`Bridge daemon already running on ${this.ipcPath}`), { code: 'BT_ALREADY_RUNNING' });
+    const already = () => Object.assign(new Error(`Bridge daemon already running on ${this.ipcPath}`), { code: 'BT_ALREADY_RUNNING' });
+    if (process.platform !== 'win32' && fs.existsSync(this.ipcPath) && (await this._isIpcAlive())) throw already();
+
+    // Claim the TCP port first: only one process can hold it, so it works as the start lock.
+    // Removing a stale socket file before holding it let two starters race: the loser could
+    // delete the winner's fresh socket, then exit, leaving a running bridge nobody could reach.
+    try {
+      await this._startWsServer();
+    } catch (err) {
+      if (err.code === 'EADDRINUSE' && err.port) {
+        const other = await this._whoHasPort(err.port);
+        if (other?.ipcPath === this.ipcPath) throw already();
+        if (other) err.holder = `another Brisktab bridge (${other.ipcPath})`;
       }
+      throw err;
+    }
+
+    if (process.platform !== 'win32' && fs.existsSync(this.ipcPath)) {
       try {
-        fs.unlinkSync(this.ipcPath);
+        fs.unlinkSync(this.ipcPath); // stale: nothing answered on it above
       } catch {
         // ignore
       }
     }
-
-    await this._startIpcServer();
-    await this._startWsServer();
+    try {
+      await this._startIpcServer();
+    } catch (err) {
+      await this.wsServer?.close().catch(() => {});
+      this.wsServer = null;
+      throw err;
+    }
 
     // Periodic heartbeat to keep WS links fresh and evict dead links
     this.heartbeatTimer = setInterval(() => {
@@ -156,6 +172,17 @@ export class BridgeDaemon {
       } catch {
         // ignore
       }
+    }
+  }
+
+  /** The status of the Brisktab bridge holding a port, or null if it isn't one. */
+  async _whoHasPort(port) {
+    try {
+      const res = await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1000) });
+      const body = await res.json();
+      return body?.ok && typeof body.ipcPath === 'string' ? body : null;
+    } catch {
+      return null;
     }
   }
 
@@ -700,7 +727,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       // One line, read back by lastBridgeError() so agents and the extension can show it.
       const why =
         err.code === 'EADDRINUSE'
-          ? `port ${daemon.wsPort} is already in use by another program. Free it, or choose another port with BRISKTAB_PORT=<port> npx brisktab setup`
+          ? `port ${daemon.wsPort} is already in use by ${err.holder || 'another program'}. Free it, or choose another port with BRISKTAB_PORT=<port> npx brisktab setup`
           : err.message;
       process.stderr.write(`[brisktab-bridge] failed to start: ${why}\n`);
       process.exit(1);
