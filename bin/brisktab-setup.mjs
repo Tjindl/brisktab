@@ -1,29 +1,35 @@
 #!/usr/bin/env node
 /**
- * Brisktab setup, doctor and uninstall.
+ * Brisktab setup, agents, doctor and uninstall.
  *
  * Usage:
- *   npx brisktab setup        # install the bridge, connect Chrome, add Brisktab to your agents
+ *   npx brisktab setup        # install the bridge, connect Chrome, choose which AI apps can use it
+ *   npx brisktab agents       # change which AI apps can use Chrome
+ *   npx brisktab config       # print the MCP entry for an app setup doesn't know
  *   npx brisktab doctor       # check that everything is in place
  *   npx brisktab uninstall    # remove everything setup added
  *
  * From a clone the same commands are `npm run setup`, `npm run doctor` and
- * `node bin/brisktab-setup.mjs uninstall`; a clone runs in place instead of being copied.
+ * `node bin/brisktab-setup.mjs <command>`; a clone runs in place instead of being copied.
  *
  * Options:
- *   --yes, -y             Add Brisktab to every agent found without asking
- *   --no-agents           Don't change any agent's settings
+ *   --agents LIST         Give exactly these apps access, without asking: ids separated by
+ *                         commas (antigravity, claude-code, cursor, claude-desktop, windsurf,
+ *                         gemini-cli), or "all" or "none"
+ *   --yes, -y             Same as --agents all
+ *   --no-agents           Leave every app's settings as they are
+ *   --no-wait             Don't wait for the extension to connect
  *   --extension-id ID     Also allow this extension ID (an unpacked copy) to connect; repeatable
- *   --install-plugin      Install the Antigravity plugin even if Antigravity wasn't found
+ *   --install-plugin      Offer Antigravity even if it wasn't found
  */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
-import readline from 'node:readline/promises';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { ensureBridgeConfig, getBridgeConfigPath, getConfigDir, NATIVE_HOST_NAME } from '../server/protocol.mjs';
+import { colors, checklist, waitFor, listNames } from './lib/ui.mjs';
 
 export const STORE_EXTENSION_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
 export const STORE_URL = `https://chromewebstore.google.com/detail/brisktab/${STORE_EXTENSION_ID}`;
@@ -42,17 +48,25 @@ const tilde = (p) => (p.startsWith(home() + path.sep) ? '~' + p.slice(home().len
 const appDir = () => path.join(getConfigDir(), 'app');
 const nativeHostWrapper = () => path.join(getConfigDir(), 'native-host');
 
+const COMMANDS = ['setup', 'agents', 'config', 'doctor', 'uninstall'];
+
 function parseArgs(argv) {
-  const args = { command: 'setup', yes: false, agents: true, extensionIds: [], forcePlugin: false };
+  // agents: undefined = ask (or leave alone without a terminal), false = leave alone,
+  // 'all' / 'none' / [ids] = exactly this set.
+  const args = { command: 'setup', agents: undefined, wait: true, extensionIds: [], forcePlugin: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === 'setup' || a === 'doctor' || a === 'uninstall') args.command = a;
+    if (COMMANDS.includes(a)) args.command = a;
     else if (a === '--doctor') args.command = 'doctor';
-    else if (a === '--yes' || a === '-y') args.yes = true;
+    else if (a === '--yes' || a === '-y') args.agents = 'all';
     else if (a === '--no-agents') args.agents = false;
+    else if (a === '--no-wait') args.wait = false;
     else if (a === '--install-plugin') args.forcePlugin = true;
-    else if (a === '--extension-id' && argv[i + 1]) args.extensionIds.push(argv[++i].trim());
-    else throw new Error(`Unknown option "${a}". Commands: setup, doctor, uninstall.`);
+    else if ((a === '--agents' && argv[i + 1]) || a.startsWith('--agents=')) {
+      const v = (a.startsWith('--agents=') ? a.slice(9) : argv[++i]).trim().toLowerCase();
+      args.agents = v === 'all' || v === 'none' ? v : v.split(',').map((s) => s.trim()).filter(Boolean);
+    } else if (a === '--extension-id' && argv[i + 1]) args.extensionIds.push(argv[++i].trim());
+    else throw new Error(`Unknown option "${a}". Commands: ${COMMANDS.join(', ')}.`);
   }
   for (const id of args.extensionIds) {
     if (!/^[a-p]{32}$/.test(id)) {
@@ -287,16 +301,72 @@ function agentClients(forcePlugin) {
   ];
 }
 
-async function confirm(question) {
-  if (!process.stdin.isTTY) return false;
-  const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+const agentId = (name) => name.toLowerCase().replace(/\s+/g, '-');
+
+function hasAccess(client) {
   try {
-    const answer = (await rl.question(question)).trim().toLowerCase();
-    return answer === '' || answer === 'y' || answer === 'yes';
-  } finally {
-    rl.close();
+    return client.isAdded();
+  } catch {
+    return false; // unreadable settings count as no access
   }
 }
+
+/** The apps the user wants to have access, as booleans parallel to `found`; null = leave alone. */
+async function chooseAgents(found, current, args) {
+  if (args.agents === false || found.length === 0) return null;
+  if (args.agents === 'all') return found.map(() => true);
+  if (args.agents === 'none') return found.map(() => false);
+  if (Array.isArray(args.agents)) {
+    const known = agentClients(true).map((c) => agentId(c.name));
+    for (const id of args.agents) {
+      if (!known.includes(id)) throw new Error(`Unknown app "${id}". Use one of: ${known.join(', ')}.`);
+      if (!found.some((c) => agentId(c.name) === id)) {
+        throw new Error(`${id} isn't installed on this computer. Found: ${found.map((c) => agentId(c.name)).join(', ')}.`);
+      }
+    }
+    return found.map((c) => args.agents.includes(agentId(c.name)));
+  }
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return null;
+  return checklist({
+    question: 'Which AI apps can use Chrome?',
+    items: found.map((c, i) => ({ label: c.name, checked: current[i], note: current[i] ? 'has access' : '' })),
+  });
+}
+
+/** Add Brisktab to each wanted app and remove it from each unwanted one that had it. */
+function applyAgents(found, current, wanted, entry, root) {
+  const result = { added: [], removed: [], kept: [], failed: [] };
+  found.forEach((c, i) => {
+    try {
+      if (wanted[i]) {
+        c.add(entry, root); // refreshes an existing entry too, e.g. after an update
+        (current[i] ? result.kept : result.added).push(c.name);
+      } else if (current[i]) {
+        c.remove();
+        result.removed.push(c.name);
+      }
+    } catch (err) {
+      result.failed.push([c.name, err.message]);
+    }
+  });
+  return result;
+}
+
+function printAgentResult(c, r) {
+  const verb = (names, one, many) => (names.length === 1 ? one : many);
+  if (r.added.length) console.log(`  ${c.green('✓')} ${listNames(r.added)} can now use Chrome`);
+  if (r.kept.length) console.log(`  ${c.green('✓')} ${listNames(r.kept)} ${verb(r.kept, 'has', 'have')} access`);
+  if (r.removed.length) console.log(`  ${c.green('✓')} ${listNames(r.removed)} no longer ${verb(r.removed, 'has', 'have')} access`);
+  for (const [name, msg] of r.failed) console.log(`  ${c.yellow('!')} ${name}: ${msg}. Add it by hand: ${c.bold('npx brisktab config')}`);
+}
+
+/** Where agents should run Brisktab from: the stable install, or the clone itself. */
+function agentRoot() {
+  if (!RUNNING_FROM_PACKAGE_CACHE) return SOURCE_ROOT;
+  return fs.existsSync(path.join(appDir(), 'bin', 'brisktab-mcp.mjs')) ? appDir() : installApp();
+}
+
+const extensionConnected = async (port) => (await checkDaemonHealth(port)).data?.connectedExtensionCount > 0;
 
 // ---------------------------------------------------------------------------
 // The running bridge.
@@ -342,72 +412,131 @@ function stopDaemon(health) {
 // Commands.
 
 async function runSetup(args) {
+  const c = colors();
+  const interactive = Boolean(process.stdin.isTTY && process.stdout.isTTY);
   const cfg = ensureBridgeConfig();
   const root = installApp();
   const nodePath = stableNodePath();
   const entry = mcpEntry(nodePath, root);
-  const rows = [];
 
-  rows.push(['ok', 'Bridge', RUNNING_FROM_PACKAGE_CACHE ? `installed in ${tilde(root)}` : `runs from ${tilde(root)}`]);
+  console.log(`\n  ${c.bold('Brisktab')} ${c.dim(PKG.version)}\n`);
+  console.log(`  ${c.green('✓')} Bridge installed   ${c.dim(tilde(root))}`);
 
   const browsers = registerNativeMessaging(nodePath, root, args.extensionIds);
   const native = browsers.length > 0;
-  rows.push(
-    native
-      ? ['ok', 'Chrome', `connects by itself (${browsers.join(', ')})`]
-      : ['--', 'Chrome', process.platform === 'win32' ? 'connect with the token below' : 'no Chromium browser found; connect with the token below']
-  );
+  if (native) console.log(`  ${c.green('✓')} Browsers ready     ${c.dim(listNames(browsers))}`);
+  else console.log(`  ${c.yellow('–')} ${process.platform === 'win32' ? 'On Windows the extension connects with a token (below)' : 'No Chromium browser found; the extension connects with a token (below)'}`);
 
   const health = await checkDaemonHealth(cfg.wsPort);
   if (health.running && health.data?.appVersion !== PKG.version) {
-    if (stopDaemon(health)) {
-      rows.push(['ok', 'Old bridge', `stopped (${health.data?.appVersion || 'older version'}); the new one starts when needed`]);
-    } else {
-      rows.push(['!!', 'Old bridge', 'still running an older version: restart your computer, or stop it, to load this one']);
-    }
+    if (stopDaemon(health)) console.log(`  ${c.green('✓')} Restarted the bridge on ${PKG.version}`);
+    else console.log(`  ${c.yellow('!')} A bridge from an older version is still running. Restart your computer to load ${PKG.version}.`);
   }
+  console.log('');
 
-  const found = agentClients(args.forcePlugin).filter((c) => c.found());
-  const manual = [];
-  if (!args.agents) {
-    manual.push(...found);
-  } else if (found.length > 0) {
-    const names = found.map((c) => c.name).join(', ');
-    const ok = args.yes || (await confirm(`\nFound ${names}. Add Brisktab to ${found.length === 1 ? 'it' : 'them'}? [Y/n] `));
-    for (const c of found) {
-      if (!ok) {
-        manual.push(c);
-        continue;
-      }
-      try {
-        c.add(entry, root);
-        rows.push(['ok', c.name, `added (${tilde(c.file)})`]);
-      } catch (err) {
-        rows.push(['!!', c.name, err.message]);
-        manual.push(c);
-      }
-    }
-  }
-
-  console.log(`\nBrisktab ${PKG.version}\n`);
-  const width = Math.max(...rows.map((r) => r[1].length));
-  for (const [mark, label, text] of rows) console.log(`  ${mark === 'ok' ? '✓' : mark === '!!' ? '!' : '–'} ${label.padEnd(width)}  ${text}`);
-
-  if (found.length === 0 || manual.length > 0) {
-    console.log(`\nTo use Brisktab from ${manual.length ? manual.map((c) => c.name).join(', ') + ' or another' : 'your'} MCP client, add this server to its MCP settings:`);
-    console.log(JSON.stringify({ mcpServers: { [SERVER_NAME]: entry } }, null, 2).replace(/^/gm, '  '));
-  }
-
-  console.log('\nNext:');
-  console.log(`  1. Add the extension, if you haven't: ${STORE_URL}`);
-  if (native) {
-    console.log('     It connects by itself within about 15 seconds.');
+  // Which AI apps get access.
+  const found = agentClients(args.forcePlugin).filter((cl) => cl.found());
+  const current = found.map(hasAccess);
+  const wanted = await chooseAgents(found, current, args);
+  let withAccess = found.filter((_, i) => current[i]).map((cl) => cl.name);
+  let changed = [];
+  if (wanted) {
+    const r = applyAgents(found, current, wanted, entry, root);
+    printAgentResult(c, r);
+    withAccess = [...r.added, ...r.kept];
+    changed = [...r.added, ...r.removed];
+    if (!withAccess.length && !r.failed.length) console.log(`  ${c.yellow('–')} No AI app has access yet`);
+  } else if (found.length === 0) {
+    console.log(`  ${c.yellow('–')} No AI apps found. For another app, run ${c.bold('npx brisktab config')}`);
+  } else if (withAccess.length) {
+    console.log(`  ${c.green('✓')} ${listNames(withAccess)} ${withAccess.length === 1 ? 'has' : 'have'} access`);
   } else {
-    console.log('     Click its toolbar icon, paste this token under "Connect Brisktab" and click Connect:');
-    console.log(`     ${cfg.token}`);
+    console.log(`  ${c.yellow('–')} Found ${listNames(found.map((cl) => cl.name))}. Choose which can use Chrome: ${c.bold('npx brisktab agents')}`);
   }
-  console.log('  2. Restart your agent, then ask it: "List my open Chrome tabs."');
-  console.log(`\nCheck everything: npx brisktab doctor. Remove everything: npx brisktab uninstall.\n`);
+  console.log('');
+
+  // The extension.
+  let connected = !native; // with a token, connecting is the user's next step, not a wait
+  if (!native) {
+    console.log(`  ${c.yellow('–')} Add the extension: ${STORE_URL}`);
+    console.log(`    Then click its icon and paste this token under Connect Brisktab:`);
+    console.log(`    ${c.bold(cfg.token)}`);
+  } else if (await extensionConnected(cfg.wsPort)) {
+    connected = true;
+    console.log(`  ${c.green('✓')} Extension connected`);
+  } else if (interactive && args.wait) {
+    const outcome = await waitFor({
+      label: 'Waiting for the Brisktab extension…',
+      hint: `Not added yet? ${STORE_URL}`,
+      check: () => extensionConnected(cfg.wsPort),
+    });
+    connected = outcome === 'done';
+    if (connected) console.log(`  ${c.green('✓')} Extension connected`);
+    else console.log(`  ${c.yellow('–')} Extension not connected yet. Add it and it connects by itself:\n    ${STORE_URL}`);
+  } else {
+    console.log(`  ${c.yellow('–')} Add the extension and it connects by itself: ${STORE_URL}`);
+  }
+
+  // What to do next, in one line.
+  const restart = changed.filter((n) => withAccess.includes(n));
+  const ask = '"List my open Chrome tabs."';
+  console.log('');
+  const lead = connected ? `${c.bold("You're set.")} ` : `${c.bold('Once the extension is added,')} `;
+  const cap = (s) => (connected ? s[0].toUpperCase() + s.slice(1) : s);
+  if (restart.length) console.log(`  ${lead}${cap('restart')} ${listNames(restart)}, then ask: ${ask}`);
+  else if (withAccess.length) console.log(`  ${lead}${cap('ask')} ${listNames(withAccess)}: ${ask}`);
+  console.log('');
+  console.log(c.dim(`  Change which apps have access   npx brisktab agents`));
+  console.log(c.dim(`  Use an app that isn't listed    npx brisktab config`));
+  console.log('');
+}
+
+async function runAgents(args) {
+  const c = colors();
+  const root = agentRoot();
+  const entry = mcpEntry(stableNodePath(), root);
+  const found = agentClients(args.forcePlugin).filter((cl) => cl.found());
+
+  console.log(`\n  ${c.bold('Brisktab')} ${c.dim('AI app access')}\n`);
+  if (found.length === 0) {
+    console.log('  No AI apps found on this computer. To use Brisktab from another app,');
+    console.log('  add this to its MCP settings:\n');
+    printConfig(entry);
+    return;
+  }
+
+  const current = found.map(hasAccess);
+  const wanted = await chooseAgents(found, current, args);
+  if (!wanted) {
+    const width = Math.max(...found.map((cl) => cl.name.length));
+    found.forEach((cl, i) => console.log(`  ${current[i] ? c.green('✓') : c.dim('–')} ${cl.name.padEnd(width)}  ${current[i] ? 'has access' : c.dim('no access')}`));
+    const ids = found.map((cl) => agentId(cl.name)).join(',');
+    console.log(c.dim(`\n  To change it, run this in a terminal, or: npx brisktab agents --agents ${ids}\n`));
+    return;
+  }
+
+  const r = applyAgents(found, current, wanted, entry, root);
+  const changed = [...r.added, ...r.removed];
+  if (!changed.length && !r.failed.length) {
+    console.log(`  ${c.green('✓')} No change. ${r.kept.length ? `${listNames(r.kept)} ${r.kept.length === 1 ? 'has' : 'have'} access.` : 'No AI app has access.'}\n`);
+    return;
+  }
+  printAgentResult(c, { ...r, kept: [] });
+  if (changed.length) console.log(`\n  Restart ${listNames(changed)} for this to take effect.`);
+  console.log('');
+}
+
+function printConfig(entry) {
+  console.log(JSON.stringify({ mcpServers: { [SERVER_NAME]: entry } }, null, 2).replace(/^/gm, '  '));
+  console.log('');
+}
+
+async function runConfig() {
+  const c = colors();
+  const entry = mcpEntry(stableNodePath(), agentRoot());
+  console.log(`\n  ${c.bold('Brisktab')} ${c.dim('MCP settings for any app')}\n`);
+  console.log('  Add this to the app\'s MCP settings, then restart the app:\n');
+  printConfig(entry);
 }
 
 async function runDoctor(args) {
@@ -434,7 +563,7 @@ async function runDoctor(args) {
     } catch {
       // treat unreadable settings as not added
     }
-    lines.push([c.name, added ? 'Brisktab added' : 'found, Brisktab not added (run setup)']);
+    lines.push([c.name, added ? 'has access' : 'no access (npx brisktab agents)']);
   }
   const width = Math.max(...lines.map((l) => l[0].length));
   console.log('\nBrisktab doctor\n');
@@ -474,6 +603,8 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.command === 'doctor') return runDoctor(args);
   if (args.command === 'uninstall') return runUninstall(args);
+  if (args.command === 'agents') return runAgents(args);
+  if (args.command === 'config') return runConfig();
   return runSetup(args);
 }
 

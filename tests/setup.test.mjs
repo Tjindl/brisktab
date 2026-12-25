@@ -21,7 +21,13 @@ function fakeMachine() {
   fs.mkdirSync(bin, { recursive: true });
   fs.symlinkSync(process.execPath, path.join(bin, 'node'));
   const claudeLog = path.join(tmp, 'claude.log');
-  fs.writeFileSync(path.join(bin, 'claude'), `#!/bin/sh\necho "$@" >> '${claudeLog}'\n`, { mode: 0o755 });
+  // Like the real CLI: `mcp get` exits 1 unless the server was added.
+  const added = path.join(tmp, 'claude.added');
+  fs.writeFileSync(
+    path.join(bin, 'claude'),
+    `#!/bin/sh\necho "$@" >> '${claudeLog}'\ncase "$2" in\n  add) touch '${added}' ;;\n  remove) rm -f '${added}' ;;\n  get) [ -f '${added}' ] || exit 1 ;;\nesac\n`,
+    { mode: 0o755 }
+  );
 
   const chromeProfile =
     process.platform === 'darwin'
@@ -101,7 +107,7 @@ test('setup leaves a settings file it cannot parse alone', { skip: process.platf
     assert.equal(r.status, 0, r.stderr);
     assert.equal(fs.readFileSync(file, 'utf8'), '{ // a comment\n}');
     assert.match(r.stdout, /isn't plain JSON/);
-    assert.match(r.stdout, /add this server to its MCP settings/);
+    assert.match(r.stdout, /Claude Desktop: .*Add it by hand: npx brisktab config/);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
@@ -118,7 +124,7 @@ test('setup from a clone runs in place and allows an unpacked extension ID', { s
     assert.ok(script.includes(path.join(ROOT, 'bin', 'brisktab-native-host.mjs')));
     const manifest = JSON.parse(fs.readFileSync(path.join(m.chromeProfile, 'NativeMessagingHosts', 'com.brisktab.bridge.json'), 'utf8'));
     assert.deepEqual(manifest.allowed_origins, [`chrome-extension://${STORE_ID}/`, `chrome-extension://${devId}/`]);
-    assert.ok(!fs.existsSync(m.claudeLog), '--no-agents changes no agent');
+    assert.ok(!(fs.existsSync(m.claudeLog) && /mcp add/.test(fs.readFileSync(m.claudeLog, 'utf8'))), '--no-agents changes no agent');
     assert.ok(!fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins')));
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
@@ -150,6 +156,79 @@ test('unknown options are rejected instead of ignored', () => {
     const r = m.run(path.join(ROOT, 'bin', 'brisktab-setup.mjs'), '--frobnicate');
     assert.equal(r.status, 1);
     assert.match(r.stderr, /Unknown option "--frobnicate"/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('--agents gives exactly the named apps access', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    const setupScript = npxCopy(m.tmp);
+    const r = m.run(setupScript, 'setup', '--agents', 'cursor');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(JSON.parse(fs.readFileSync(path.join(m.home, '.cursor', 'mcp.json'), 'utf8')).mcpServers.brisktab);
+    assert.ok(!fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins', 'brisktab')), 'Antigravity not chosen');
+    assert.doesNotMatch(fs.existsSync(m.claudeLog) ? fs.readFileSync(m.claudeLog, 'utf8') : '', /mcp add/);
+    assert.match(r.stdout, /Cursor can now use Chrome/);
+    assert.match(r.stdout, /Once the extension is added, restart Cursor, then ask/);
+    assert.doesNotMatch(r.stdout, /\x1b\[/, 'no colour codes when not writing to a terminal');
+
+    // Later: swap Cursor for Antigravity.
+    const a = m.run(setupScript, 'agents', '--agents', 'antigravity');
+    assert.equal(a.status, 0, a.stderr);
+    assert.ok(fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins', 'brisktab', 'plugin.json')));
+    assert.equal(JSON.parse(fs.readFileSync(path.join(m.home, '.cursor', 'mcp.json'), 'utf8')).mcpServers.brisktab, undefined);
+    assert.match(a.stdout, /Antigravity can now use Chrome/);
+    assert.match(a.stdout, /Cursor no longer has access/);
+    assert.match(a.stdout, /Restart Antigravity and Cursor/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('without a terminal and without --agents, setup leaves apps alone and agents lists them', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    const setupScript = npxCopy(m.tmp);
+    const r = m.run(setupScript, 'setup');
+    assert.equal(r.status, 0, r.stderr);
+    assert.ok(!fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins', 'brisktab')));
+    assert.match(r.stdout, /Choose which can use Chrome: npx brisktab agents/);
+
+    const a = m.run(setupScript, 'agents');
+    assert.equal(a.status, 0, a.stderr);
+    assert.match(a.stdout, /Antigravity\s+no access/);
+    assert.match(a.stdout, /npx brisktab agents --agents antigravity,claude-code,cursor/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('--agents rejects apps it does not know or cannot find', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    const setupScript = npxCopy(m.tmp);
+    const bogus = m.run(setupScript, 'agents', '--agents', 'notepad');
+    assert.equal(bogus.status, 1);
+    assert.match(bogus.stderr, /Unknown app "notepad"/);
+    const missing = m.run(setupScript, 'agents', '--agents', 'windsurf');
+    assert.equal(missing.status, 1);
+    assert.match(missing.stderr, /windsurf isn't installed on this computer/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('config prints an MCP entry pointing at the installed bridge', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    const setupScript = npxCopy(m.tmp);
+    assert.equal(m.run(setupScript, 'setup', '--no-agents').status, 0);
+    const r = m.run(setupScript, 'config');
+    assert.equal(r.status, 0, r.stderr);
+    const json = JSON.parse(r.stdout.slice(r.stdout.indexOf('{'), r.stdout.lastIndexOf('}') + 1));
+    assert.deepEqual(json.mcpServers.brisktab.args, [path.join(m.home, '.brisktab', 'app', 'bin', 'brisktab-mcp.mjs')]);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
