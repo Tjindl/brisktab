@@ -1,6 +1,6 @@
 # Brisktab
 
-**Website and full docs: https://tjindl.github.io/brisktab/**
+**Website and full docs: https://tjindl.github.io/brisktab/** · **[Add to Chrome](https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm)**
 
 **[Benchmarks](#benchmarks):** fastest of the three ways to give an agent Chrome on 9 of 12 operations, 5.2× faster than Chrome DevTools MCP and 4.0× faster than Playwright MCP on average.
 
@@ -70,16 +70,17 @@ npm run setup
 ```
 This creates `~/.brisktab/bridge.json` (mode `0600`) with your local port (`19229`) and random 256-bit bridge token.
 
-### 2. Load the Chrome Extension (Unpacked)
-1. Open `chrome://extensions` in Google Chrome (or Brave/Arc/Chromium).
-2. Enable **Developer mode** (top-right toggle).
-3. Click **Load unpacked** and select the [`extension/`](./extension) folder in this repository.
-4. Click the **Brisktab** toolbar icon. Under **Connect Brisktab**, paste the token from step 1 and click **Connect**. The status line reads "Bridge running, no agent session open" once the bridge is up, and "Connected to your agent" while your agent is using it. Your agent starts the bridge automatically; `npm run daemon` starts it by hand.
+### 2. Install the Chrome Extension
+1. Open [Brisktab on the Chrome Web Store](https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm) and click **Add to Chrome** (works in Chrome, Edge, Brave and Arc).
+2. Click the **Brisktab** toolbar icon. Under **Connect Brisktab**, paste the token from step 1 and click **Connect**. The status line reads "Bridge running, no agent session open" once the bridge is up, and "Connected to your agent" while your agent is using it. Your agent starts the bridge automatically; `npm run daemon` starts it by hand.
 
 *(Optional — Native Messaging without pasting tokens)*:
 ```bash
-node bin/brisktab-setup.mjs --extension-id <YOUR_32_CHAR_EXTENSION_ID>
+node bin/brisktab-setup.mjs --extension-id pjcegiponnjfmkbfiapcjhjahecbpdpm
 ```
+That is the Chrome Web Store ID; for an unpacked copy, use the ID from its card on `chrome://extensions`.
+
+*(Working on the extension itself?)* Load your copy instead: open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the [`extension/`](./extension) folder. Remove the store version first so both don't connect.
 
 ### 3. Connect your agent
 **Option A — Google Antigravity plugin (Recommended for Antigravity):**

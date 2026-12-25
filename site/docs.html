@@ -29,7 +29,7 @@
       <li><a href="#install">Install</a>
         <ol>
           <li><a href="#step-code">1. Code and token</a></li>
-          <li><a href="#step-load">2. Load the extension</a></li>
+          <li><a href="#step-load">2. Add the extension</a></li>
           <li><a href="#step-connect">3. Connect</a></li>
           <li><a href="#agent">4. Add to your agent</a></li>
           <li><a href="#step-check">5. Check it works</a></li>
@@ -76,22 +76,21 @@
     </ul>
 
     <h2 id="install">Install</h2>
-    <div class="note"><p>Brisktab isn't on the Chrome Web Store yet, so you load it from the downloaded folder. That takes about a minute and works in regular Chrome.</p></div>
+    <div class="note"><p>Brisktab has two parts and you need both: the extension, from the <a href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Chrome Web Store</a>, and the bridge, from GitHub. The extension does nothing until the bridge is set up.</p></div>
 
     <h3 id="step-code">1. Get the code and create your bridge token</h3>
 <pre><code>git clone https://github.com/Tjindl/brisktab.git
 cd brisktab
 npm run setup</code></pre>
     <p>Setup creates <code>~/.brisktab/bridge.json</code>, readable only by you, with a random token and the port. It prints the token. You'll paste it in step 3, and you can find it in that file again later.</p>
-    <p>Keep the folder where it is: Chrome and your agent run Brisktab from this folder. If you move it, repeat steps 2 and 4.</p>
+    <p>Keep the folder where it is: your agent runs the bridge from this folder. If you move it, repeat step 4.</p>
 
-    <h3 id="step-load">2. Load the extension</h3>
+    <h3 id="step-load">2. Add the extension</h3>
     <ol>
-      <li>Open <code>chrome://extensions</code> (in Edge: <code>edge://extensions</code>).</li>
-      <li>Turn on <b>Developer mode</b>, in the top-right corner.</li>
-      <li>Click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>brisktab</code>.</li>
+      <li>Open <a href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Brisktab on the Chrome Web Store</a> and click <b>Add to Chrome</b>. Edge first asks you to allow extensions from other stores.</li>
       <li>Pin it: click the puzzle-piece Extensions button in the toolbar, then the pin next to <b>Brisktab</b>.</li>
     </ol>
+    <p>Changing Brisktab's code? Load your copy instead: open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>brisktab</code>. Remove the store version first so the two don't both connect.</p>
 
     <h3 id="step-connect">3. Connect the extension to the bridge</h3>
     <ol>
@@ -131,8 +130,9 @@ npm run setup</code></pre>
     <p>Then ask your agent: <b>“List my open Chrome tabs.”</b> The popup should change to "Connected to your agent" and the answer should list your tabs.</p>
 
     <h3 id="native">Optional: connect without a token</h3>
-    <p>Chrome native messaging lets the extension reach the bridge without the token. Copy the extension's ID from its card on <code>chrome://extensions</code>, then run:</p>
-<pre><code>node bin/brisktab-setup.mjs --extension-id YOUR_32_CHARACTER_ID</code></pre>
+    <p>Chrome native messaging lets the extension reach the bridge without the token. For the Chrome Web Store version, run:</p>
+<pre><code>node bin/brisktab-setup.mjs --extension-id pjcegiponnjfmkbfiapcjhjahecbpdpm</code></pre>
+    <p>If you loaded it unpacked, use the ID shown on its card on <code>chrome://extensions</code> instead.</p>
     <p>This registers the host for each installed browser it finds (Chrome, Chrome Canary, Chromium, Brave, Arc, Edge, Vivaldi). Restart the browser afterwards. Keep <b>Use native messaging when available</b> on in the side panel settings.</p>
 
     <h2 id="use">Using Brisktab</h2>

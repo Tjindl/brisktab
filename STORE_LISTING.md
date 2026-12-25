@@ -14,6 +14,8 @@ Let AI agents drive your real Chrome over a fast local MCP bridge: batch actions
 **Description:**
 Brisktab lets the AI agent on your computer (Google Antigravity or any MCP client) use your real Chrome: open tabs, read pages, click, type, fill forms and debug web apps, while you stay in control.
 
+Before you start: Brisktab needs its free bridge running on your computer (Node.js 18+). Setup takes about a minute: https://tjindl.github.io/brisktab/docs.html#install
+
 Built for speed:
 • Batch up to 25 steps (click, type, wait) in a single agent turn
 • Incremental page snapshots send only what changed, cutting tokens by 60–95%

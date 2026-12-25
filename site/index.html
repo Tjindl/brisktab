@@ -30,7 +30,7 @@
       <h1>Let your AI agent use the Chrome you're already signed into.</h1>
       <p class="lede">Brisktab is a Chrome extension and a small local bridge. Your agent reads pages, clicks, types and fills forms in your own browser, often a whole task in one call. You watch every step in the side panel and can stop it with one key.</p>
       <div class="cta">
-        <a class="btn primary" href="docs.html#install">Install Brisktab</a>
+        <a class="btn primary" href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Add to Chrome</a>
         <a class="btn" href="docs.html">Read the docs</a>
       </div>
       <p class="fine">Works with Google Antigravity out of the box, and with any MCP client. Free and open source under Apache 2.0. Version <span data-version>1.5.0</span>.</p>
@@ -132,18 +132,18 @@
 
   <section aria-labelledby="setup">
     <h2 id="setup">Set up in four steps</h2>
-    <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi. Brisktab has no dependencies to install.</p>
+    <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi. The extension comes from the Chrome Web Store and the bridge it talks to from GitHub; Brisktab has no dependencies to install.</p>
     <ol class="steps">
       <li>
-        <h3>Get the code and create your token</h3>
+        <h3>Add the extension</h3>
+        <p>Open <a href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Brisktab on the Chrome Web Store</a> and click <b>Add to Chrome</b>.</p>
+      </li>
+      <li>
+        <h3>Get the bridge and create your token</h3>
 <pre><code>git clone https://github.com/Tjindl/brisktab.git
 cd brisktab
 npm run setup</code></pre>
         <p>Setup prints a bridge token. Keep that terminal open.</p>
-      </li>
-      <li>
-        <h3>Load the extension</h3>
-        <p>Open <code>chrome://extensions</code>, turn on <b>Developer mode</b>, click <b>Load unpacked</b> and choose the <code>extension</code> folder inside <code>brisktab</code>.</p>
       </li>
       <li>
         <h3>Connect</h3>
