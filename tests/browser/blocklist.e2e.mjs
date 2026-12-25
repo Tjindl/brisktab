@@ -64,7 +64,13 @@ test('a redirect onto a blocked site is reported without the page, and the tab s
 test('read_tabs_batch reads the allowed tabs and refuses the blocked one, even while it is the active tab', { skip, timeout: 30000 }, async () => {
   const allowed = await h.call('tab_create', { url: h.baseUrl + '/', active: false });
   const blocked = await h.call('tab_create', { url: `${h.baseUrl}/redirect?to=${encodeURIComponent(blockedPage)}` });
-  await h.call('tab_focus', { tab_id: blocked.tabId });
+  const focused = await h.call('tab_focus', { tab_id: blocked.tabId });
+  assert.equal(focused.blocked, true);
+  assert.equal(focused.title, undefined);
+  const listed = (await h.call('tabs_list', {})).tabs.find((t) => t.id === blocked.tabId);
+  assert.equal(listed.blocked, true);
+  assert.equal(listed.title, '', "a blocked tab's title isn't listed");
+  assert.match(listed.url, /^http:\/\/localhost:/, 'its URL is, to tell tabs apart');
   const r = await h.call('read_tabs_batch', { tab_ids: [allowed.tabId, blocked.tabId] });
   assert.match(r.text, new RegExp(`=== TAB ${allowed.tabId}: Fixture ===`));
   assert.match(r.text, new RegExp(`=== TAB ${blocked.tabId}: ERROR ===\\nThe user blocked localhost`));

@@ -861,11 +861,13 @@ export class ToolExecutor {
       case 'tabs_list': {
         const allTabs = await chrome.tabs.query({});
         const sessGroup = this.sessionGroups.get(sessionId)?.groupId ?? null;
+        // A blocked site's title is its content ("Inbox (3)"): only its URL is listed, to tell tabs apart.
         let tabs = allTabs.map((t) => ({
           id: t.id,
           windowId: t.windowId,
           active: t.active,
-          title: t.title || '',
+          title: this._blocked(t.url) ? '' : t.title || '',
+          ...(this._blocked(t.url) ? { blocked: true } : {}),
           url: t.url || '',
           status: t.status || '',
           groupId: t.groupId,
@@ -935,7 +937,7 @@ export class ToolExecutor {
         if (args.focus_window) {
           await chrome.windows.update(tab.windowId, { focused: true });
         }
-        return { focused: tab.id, title: tab.title, url: tab.url };
+        return { focused: tab.id, url: tab.url, ...(this._blocked(tab.url) ? { blocked: true } : { title: tab.title }) };
       }
 
       case 'navigate': {
