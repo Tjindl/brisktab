@@ -50,6 +50,71 @@ const NET_ERROR_HINTS = [
   [/TOO_MANY_REDIRECTS/, 'the site redirects in a loop'],
 ];
 
+// Chrome's own error strings, as Chrome words them, and what they mean for the agent: what
+// happened and what to do next. Messages that match none pass through unchanged.
+const CHROME_ERRORS = [
+  [/^No tab with id: (\d+)\.?$/, (m) => `Tab ${m[1]} isn't open anymore (it was closed). Call tabs_list to see the open tabs.`],
+  [/^No window with id: (\d+)\.?$/, (m) => `Window ${m[1]} isn't open anymore. Call tabs_list to see the open windows and tabs.`],
+  [
+    /^Tabs cannot be edited right now/,
+    () => "Chrome refused to change tabs because the user is dragging a tab. Wait a second, then try again.",
+  ],
+  [
+    /^Frame with ID \d+ is showing error page/,
+    () => "The tab is showing Chrome's error page (the page failed to load), so there's nothing to read or act on. Load the page again with navigate, or check the address.",
+  ],
+  [
+    /^No frame with id (\d+) in tab/,
+    (m) => `Frame ${m[1]} isn't in this tab anymore (the page navigated, or the frame was removed). Call read_page to see the page as it is now.`,
+  ],
+  [
+    /^Frame with ID \d+ was removed|^Could not establish connection\. Receiving end does not exist|^The message port closed before a response was received|^Cannot access contents of url "about:blank"/,
+    (_m, tool) => `The page navigated or reloaded while ${tool} was running. Call read_page to see the new page, and check whether the action happened before trying it again.`,
+  ],
+  [
+    /^Cannot access contents of url "file:|^Cannot access a file:|^Cannot navigate to a file URL without local file access/,
+    () => FILE_ACCESS_OFF,
+  ],
+  [
+    /^Cannot access a chrome:\/\/ URL|^Cannot access a chrome-extension:\/\/ URL|^The extensions gallery cannot be scripted|^Cannot access contents of the page|^Cannot access contents of url/,
+    (_m, tool) => `Chrome doesn't let extensions read or act on this page (Chrome's own pages, other extensions and the Chrome Web Store are off-limits), so ${tool} can't run here. Use a normal web page, or ask the user to do this step.`,
+  ],
+  [
+    /cannot be scripted due to an ExtensionsSettings policy/,
+    () => "The user's organization blocks extensions on this site (a Chrome policy), so Brisktab can't read or act on it. Tell the user.",
+  ],
+  [
+    /^Another debugger is already attached to the tab/,
+    (_m, tool) => `Another extension, or DevTools, is already using Chrome's debugger on this tab, and ${tool} needs it. Ask the user to close DevTools on this tab or turn off the other extension, or use another tab. (Plain clicks and typing, without trusted: true, don't need the debugger.)`,
+  ],
+  [
+    /^Debugger is not attached to the tab|^Detached while handling command/,
+    (_m, tool) => `Chrome stopped Brisktab's debugger on this tab during ${tool} (the user may have clicked Cancel on Chrome's "started debugging this browser" bar, or opened DevTools). Check the page with read_page, then try again.`,
+  ],
+  [
+    /^\{"code":(-?\d+)/,
+    (_m, tool, args, raw) => {
+      let e = {};
+      try { e = JSON.parse(raw); } catch {}
+      const what = tool === 'cdp_command' && args?.method ? args.method : 'the command';
+      return `Chrome's debugger rejected ${what}: ${e.message || raw}${e.data ? ` (${e.data})` : ''}.`;
+    },
+  ],
+];
+
+const FILE_ACCESS_OFF =
+  "Brisktab can't read or act on file:// pages until the user allows it: chrome://extensions, then Brisktab, Details, \"Allow access to file URLs\". Ask the user to turn it on, or open the file from a local server (http://localhost) instead.";
+
+/** A raw Chrome error, said so that the agent knows what happened and what to do next. */
+export function explainChromeError(message, tool = 'this tool', args = {}) {
+  const raw = String(message || '');
+  for (const [re, say] of CHROME_ERRORS) {
+    const m = re.exec(raw);
+    if (m) return say(m, tool, args, raw);
+  }
+  return raw;
+}
+
 /** What went wrong with a page load, as { error } (it failed) or { note } (worth knowing). */
 export function navigationProblem(nav, target, timeoutMs) {
   const where = String(target || 'the page');
@@ -110,6 +175,18 @@ export class ToolExecutor {
     });
   }
 
+  /** Throws a clear error for pages Chrome won't let an extension script. */
+  async assertScriptable(tab, tool = 'this tool') {
+    if (isRestrictedChromeUrl(tab.url)) {
+      throw new Error(
+        `Chrome doesn't let extensions read or act on ${tab.url} (Chrome's own pages, other extensions and the Chrome Web Store are off-limits), so ${tool} can't run here. Use a normal web page, or ask the user to do this step.`
+      );
+    }
+    if (/^file:/i.test(tab.url || '') && !(await chrome.extension.isAllowedFileSchemeAccess().catch(() => true))) {
+      throw new Error(FILE_ACCESS_OFF);
+    }
+  }
+
   async resolveTab(tabId) {
     if (typeof tabId === 'number') {
       try {
@@ -127,9 +204,7 @@ export class ToolExecutor {
 
   async ensureInjected(tabId, { monitor = false } = {}) {
     const tab = await this.resolveTab(tabId);
-    if (isRestrictedChromeUrl(tab.url)) {
-      throw new Error(`Cannot inspect restricted browser page: ${tab.url}`);
-    }
+    await this.assertScriptable(tab);
 
     // The MAIN-world monitor is injected alongside the engine (in parallel, so no extra latency):
     // console/network capture then starts the first time the agent touches a tab, and the
@@ -547,6 +622,16 @@ export class ToolExecutor {
   }
 
   async execute({ sessionId, tool, args = {} }) {
+    try {
+      return await this._execute({ sessionId, tool, args });
+    } catch (err) {
+      const said = explainChromeError(err?.message || String(err), tool, args);
+      if (said === err?.message) throw err;
+      throw Object.assign(new Error(said), { btTimeout: err?.btTimeout });
+    }
+  }
+
+  async _execute({ sessionId, tool, args = {} }) {
     if (this.pendingSettle.size && !NO_SETTLE_TOOLS.has(tool)) await this.settlePending(args.tab_id);
     const settings = this.getSettings();
     const highlight = settings?.showActionHighlights !== false;
@@ -1063,9 +1148,7 @@ export class ToolExecutor {
 
       case 'execute_js': {
         const tab = await this.resolveTab(args.tab_id);
-        if (isRestrictedChromeUrl(tab.url)) {
-          throw new Error(`Cannot run JavaScript on restricted URL: ${tab.url}`);
-        }
+        await this.assertScriptable(tab, 'execute_js');
         const [res] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           world: 'MAIN',
@@ -1078,19 +1161,55 @@ export class ToolExecutor {
                 fn = new Function(`return (async () => (${codeStr}))();`);
               } catch (err) {
                 if (!(err instanceof SyntaxError)) throw err;
-                fn = new Function(`return (async () => { ${codeStr} })();`);
+                try {
+                  fn = new Function(`return (async () => { ${codeStr}\n})();`);
+                } catch (bodyErr) {
+                  return {
+                    ok: false,
+                    error: `The code didn't run: JavaScript syntax error, ${bodyErr.message}. execute_js runs an expression, or the body of an async function (use return to give back a value).`,
+                  };
+                }
               }
-              const val = await fn();
-              return { ok: true, value: val === undefined ? null : JSON.parse(JSON.stringify(val)) };
+              let val;
+              try {
+                val = await fn();
+              } catch (err) {
+                // Only the page's own frames: the rest are this wrapper's, and mean nothing to the agent.
+                const where = String(err?.stack || '')
+                  .split('\n')
+                  .slice(1)
+                  .filter((l) => /\((https?|file):|at (https?|file):/.test(l))
+                  .slice(0, 5);
+                const what = err instanceof Error ? `${err.name}: ${err.message}` : `the value ${JSON.stringify(err) ?? String(err)}`;
+                return { ok: false, error: [`The code threw ${what}`, ...where].join('\n') };
+              }
+              if (val === undefined) return { ok: true, value: null };
+              let json;
+              let why = '';
+              try {
+                json = JSON.stringify(val);
+              } catch (err) {
+                why = err?.message || String(err);
+              }
+              if (json === undefined) {
+                // The code ran (so don't report a failure the agent might retry): only its result can't be sent.
+                const kind = val === null ? 'null' : typeof val === 'object' ? val.constructor?.name || 'object' : typeof val;
+                return {
+                  ok: true,
+                  value: null,
+                  note: `The code ran, but its result (a ${kind}) can't be sent as JSON${why ? `: ${why.split('\n')[0]}` : ''}. Return plain data instead (strings, numbers, booleans, arrays, plain objects).`,
+                };
+              }
+              return { ok: true, value: JSON.parse(json) };
             } catch (err) {
-              return { ok: false, error: err?.stack || err?.message || String(err) };
+              return { ok: false, error: err?.message || String(err) };
             }
           },
           args: [args.code],
         });
         const out = res?.result;
         if (!out?.ok) throw new Error(out?.error || 'JavaScript execution failed');
-        return { value: out.value };
+        return out.note ? { value: out.value, note: out.note } : { value: out.value };
       }
 
       case 'inspect_console': {

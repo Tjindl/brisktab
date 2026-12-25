@@ -143,6 +143,15 @@ export function evaluatePermission({ tool, url = '', settings }) {
     if (url && matchesDomainPattern(url, pattern)) {
       // Allow navigating AWAY from chrome://newtab or chrome://extensions to a normal URL!
       if (tool === 'navigate') break;
+      // Chrome itself keeps extensions off its own pages; the built-in rules only say so early.
+      if (isRestrictedChromeUrl(url)) {
+        return {
+          allow: false,
+          needsApproval: false,
+          reason: `Chrome doesn't let extensions read or act on ${url} (Chrome's own pages, other extensions and the Chrome Web Store are off-limits), so ${tool} can't run here. Use a normal web page, or ask the user to do this step.`,
+          domain,
+        };
+      }
       return {
         allow: false,
         needsApproval: false,

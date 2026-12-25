@@ -24,3 +24,35 @@ test('a page that failed to load is an error that says why; a stopped or slow lo
   assert.match(navigationProblem({ outcome: 'timeout' }, 'x', 15000).note, /still loading after 15 s/);
   assert.match(navigationProblem({ outcome: 'closed' }, 'x', 15000).error, /tab was closed/);
 });
+
+test('raw Chrome errors become what happened and what to do; other messages pass through', async () => {
+  const { explainChromeError } = await import('../extension/background/tool-executor.js');
+  const cases = [
+    ['No tab with id: 42.', /Tab 42 isn't open anymore .*tabs_list/],
+    ['No window with id: 7.', /Window 7 isn't open anymore/],
+    ['Tabs cannot be edited right now (user may be dragging a tab).', /dragging a tab\. Wait a second/],
+    ['Frame with ID 0 is showing error page', /Chrome's error page .*navigate/],
+    ['No frame with id 9 in tab with id 3', /Frame 9 isn't in this tab anymore/],
+    ['Frame with ID 0 was removed.', /navigated or reloaded while click was running.*check whether the action happened/],
+    ['Could not establish connection. Receiving end does not exist.', /navigated or reloaded/],
+    ['Cannot access contents of url "file:///tmp/a.html". Extension manifest must request access to this URL.', /Allow access to file URLs/],
+    ['Cannot navigate to a file URL without local file access.', /Allow access to file URLs/],
+    ['Cannot access a chrome:// URL', /Chrome doesn't let extensions read or act on this page.*click can't run here/],
+    ['The extensions gallery cannot be scripted.', /Chrome Web Store are off-limits/],
+    ['This page cannot be scripted due to an ExtensionsSettings policy.', /organization blocks extensions/],
+    ['Another debugger is already attached to the tab with id: 5.', /DevTools.*close DevTools.*trusted: true/],
+    ['Debugger is not attached to the tab with id: 5.', /stopped Brisktab's debugger.*Cancel/],
+  ];
+  for (const [raw, want] of cases) assert.match(explainChromeError(raw, 'click'), want, raw);
+
+  assert.equal(
+    explainChromeError(`{"code":-32602,"data":"Failed to deserialize params.url","message":"Invalid parameters"}`, 'cdp_command', { method: 'Page.navigate' }),
+    "Chrome's debugger rejected Page.navigate: Invalid parameters (Failed to deserialize params.url)."
+  );
+  // Brisktab's own messages, and anything unknown, are left alone, so translating twice changes nothing.
+  for (const own of ['Element ref "e9" is stale or detached. Call read_page to refresh refs.', 'something new']) {
+    assert.equal(explainChromeError(own, 'click'), own);
+  }
+  const once = explainChromeError('No tab with id: 42.', 'click');
+  assert.equal(explainChromeError(once, 'click'), once);
+});
