@@ -4,7 +4,7 @@ import { formatFullSnapshot, diffSnapshots } from '../shared/snapshot-diff.js';
 import { historySearch, bookmarksSearch, downloadsList, downloadsWait } from './browser-data.js';
 
 // Keep in sync with ENGINE_VERSION in content/dom-engine.js.
-const ENGINE_VERSION = '1.10.0';
+const ENGINE_VERSION = '1.11.0';
 
 // After an action, wait until the DOM is quiet this long (and fetches finished), capped at max.
 const ACTION_SETTLE = { quiet_ms: 50, max_ms: 2000 };
@@ -105,6 +105,28 @@ const CHROME_ERRORS = [
 const FILE_ACCESS_OFF =
   "Brisktab can't read or act on file:// pages until the user allows it: chrome://extensions, then Brisktab, Details, \"Allow access to file URLs\". Ask the user to turn it on, or open the file from a local server (http://localhost) instead.";
 
+/** One dialog the engine answered, said for the agent: what the page asked and what it got. */
+export function describeDialog(d) {
+  const what = d.type === 'alert' ? 'an alert' : `a ${d.type} dialog`;
+  if (d.type === 'alert') return `The page showed ${what}: ${JSON.stringify(d.message)}. Brisktab closed it (OK).`;
+  const answer = d.accept ? (d.type === 'prompt' ? `OK with the text ${JSON.stringify(d.promptText ?? '')}` : 'OK') : 'Cancel';
+  if (d.asked) return `The page showed ${what}: ${JSON.stringify(d.message)}. Brisktab answered ${answer}, as handle_dialog asked.`;
+  return (
+    `The page showed ${what}: ${JSON.stringify(d.message)}. Brisktab answered Cancel, which changes nothing. ` +
+    `If the user wants OK, call handle_dialog with accept: true${d.type === 'prompt' ? ' and prompt_text' : ''}, then do the action again.`
+  );
+}
+
+/** A dialog the user's page has open, which freezes it: what the agent should do. */
+export function dialogOpenMessage(d, tabId) {
+  const what = d.type === 'alert' ? 'an alert' : `a ${d.type} dialog`;
+  return (
+    `Tab ${tabId} is showing ${what} from the page: ${JSON.stringify(d.message || '')}. The page is frozen until it's answered, ` +
+    "and Chrome doesn't let an extension answer a dialog that is already open. Ask the user to answer it in Chrome (or navigate the tab away), then try again. " +
+    'To have Brisktab answer the next one itself, call handle_dialog before the action that opens it.'
+  );
+}
+
 /** A raw Chrome error, said so that the agent knows what happened and what to do next. */
 export function explainChromeError(message, tool = 'this tool', args = {}) {
   const raw = String(message || '');
@@ -150,6 +172,12 @@ export class ToolExecutor {
     // tabId -> last captured raw snapshot (for incremental diffing)
     this.snapshotCache = new Map();
 
+    // Page dialogs: ones the engine answered (reported with the next result), ones the page
+    // has open now (tabId -> { type, message }), and calls waiting on a tab that froze.
+    this.dialogLog = [];
+    this.openDialogs = new Map();
+    this.dialogWaiters = new Map();
+
     // tabId -> boolean (fast-path cache to avoid re-injecting scripts on every call!)
     this.injectedTabs = new Set();
     this.monitoredTabs = new Set();
@@ -171,8 +199,68 @@ export class ToolExecutor {
       if (changeInfo.status === 'loading') {
         this.injectedTabs.delete(tabId);
         this.monitoredTabs.delete(tabId);
+        this.openDialogs.delete(tabId); // leaving a page closes its dialogs
       }
     });
+    chrome.tabs.onRemoved.addListener((tabId) => this.openDialogs.delete(tabId));
+  }
+
+  /** The page in tabId opened a dialog Brisktab didn't answer: calls waiting on it fail now. */
+  onDialogOpened(tabId, dialog) {
+    const d = { type: String(dialog?.type || 'alert'), message: String(dialog?.message || '').slice(0, 500) };
+    this.openDialogs.set(tabId, d);
+    for (const reject of this.dialogWaiters.get(tabId) || []) reject(Object.assign(new Error(dialogOpenMessage(d, tabId)), { btDialog: true }));
+    this.dialogWaiters.delete(tabId);
+  }
+
+  onDialogClosed(tabId) {
+    this.openDialogs.delete(tabId);
+  }
+
+  /**
+   * Before working on a tab with a dialog open: is it still open? A no-op script answers once
+   * it's closed. Nothing else is sent, so no action can run later, when the user answers it.
+   */
+  async assertNoOpenDialog(tabId) {
+    const d = this.openDialogs.get(tabId);
+    if (!d) return;
+    const answered = await Promise.race([
+      chrome.scripting.executeScript({ target: { tabId }, func: () => 1 }).then(() => true, () => true),
+      sleep(400).then(() => false),
+    ]);
+    if (answered) {
+      this.openDialogs.delete(tabId);
+      return;
+    }
+    throw Object.assign(new Error(dialogOpenMessage(d, tabId)), { btDialog: true });
+  }
+
+  /** promise, or a dialog error as soon as the page in tabId opens a dialog nobody answers. */
+  async _unlessDialog(tabId, promise) {
+    let reject;
+    const opened = new Promise((_, r) => (reject = r));
+    const waiters = this.dialogWaiters.get(tabId) || new Set();
+    waiters.add(reject);
+    this.dialogWaiters.set(tabId, waiters);
+    try {
+      return await Promise.race([promise, opened]);
+    } finally {
+      waiters.delete(reject);
+    }
+  }
+
+  _noteDialogs(tabId, list) {
+    if (!Array.isArray(list) || !list.length) return;
+    const now = Date.now();
+    for (const d of list) this.dialogLog.push({ tabId, at: now, text: describeDialog(d) });
+    this.dialogLog = this.dialogLog.filter((e) => now - e.at < 120000).slice(-20);
+  }
+
+  /** The dialog notes for tabId (any tab when it's not known), taken so they're said once. */
+  _takeDialogNotes(tabId) {
+    const mine = this.dialogLog.filter((e) => tabId == null || e.tabId === tabId);
+    if (mine.length) this.dialogLog = this.dialogLog.filter((e) => !mine.includes(e));
+    return mine.map((e) => e.text);
   }
 
   /** Throws a clear error for pages Chrome won't let an extension script. */
@@ -246,9 +334,10 @@ export class ToolExecutor {
       args = { ...args, __presettle: { ...LOAD_SETTLE, credit: true } };
       timeoutMs += LOAD_SETTLE.max_ms;
     }
+    await this.assertNoOpenDialog(tabId);
     const withTimeout = (promise) =>
       Promise.race([
-        promise,
+        this._unlessDialog(tabId, promise),
         new Promise((_, reject) =>
           setTimeout(
             () =>
@@ -282,23 +371,38 @@ export class ToolExecutor {
                 if (pre?.hidden) return { __btHidden: true };
               }
               const settleOpts = a?.__settle;
-              const value = await engine[m](a);
-              if (settleOpts) {
-                const st = await engine.settle(settleOpts);
-                if (st?.hidden) return { __btOk: true, value, __btSettleHidden: true };
-                if (value && typeof value === 'object') value.settledMs = st.waitedMs;
+              const dc = engine.dialogControl;
+              dc?.begin();
+              try {
+                const value = await engine[m](a);
+                if (settleOpts) {
+                  const st = await engine.settle(settleOpts);
+                  if (st?.hidden) return { __btOk: true, value, __btSettleHidden: true, __btDialogs: dc?.take() };
+                  if (value && typeof value === 'object') value.settledMs = st.waitedMs;
+                }
+                return { __btOk: true, value, __btDialogs: dc?.take() };
+              } finally {
+                dc?.end();
               }
-              return { __btOk: true, value };
             } catch (err) {
-              return { __btError: String(err?.message || err) };
+              return { __btError: String(err?.message || err), __btDialogs: window.__BT_DOM_ENGINE__?.dialogControl?.take() };
             }
           },
           args: [method, args, ENGINE_VERSION],
         })
       );
 
+    return this._callDomRun(tabId, method, args, timeoutMs, run, withTimeout);
+  }
+
+  async _callDomRun(tabId, method, args, timeoutMs, run, withTimeout) {
+    const failed = (r) => {
+      this._noteDialogs(tabId, r.__btDialogs);
+      return new Error(r.__btError);
+    };
     // A hidden page left its settle to the service worker (see the engine's settle()).
     const finish = async (r) => {
+      this._noteDialogs(tabId, r.__btDialogs);
       if (r.__btHidden) {
         await this.workerSettle(tabId);
         const { __presettle, ...rest } = args;
@@ -319,18 +423,18 @@ export class ToolExecutor {
       try {
         [fast] = await run();
       } catch (err) {
-        // A page that didn't answer won't answer a second injection either: report it now.
-        if (err?.btTimeout) throw err;
+        // A page that didn't answer (or froze on a dialog) won't answer a second injection either.
+        if (err?.btTimeout || err?.btDialog) throw err;
         // Otherwise (the document was replaced), fall through to a full inject.
       }
       if (fast?.result?.__btOk || fast?.result?.__btHidden) return finish(fast.result);
-      if (fast?.result?.__btError) throw new Error(fast.result.__btError);
+      if (fast?.result?.__btError) throw failed(fast.result);
       this.injectedTabs.delete(tabId);
     }
 
     await withTimeout(this.ensureInjected(tabId, { monitor: false }));
     const [res] = await run();
-    if (res?.result?.__btError) throw new Error(res.result.__btError);
+    if (res?.result?.__btError) throw failed(res.result);
     if (res?.result?.__btOk || res?.result?.__btHidden) return finish(res.result);
     throw new Error(`DOM engine method "${method}" unavailable after injection`);
   }
@@ -622,13 +726,21 @@ export class ToolExecutor {
   }
 
   async execute({ sessionId, tool, args = {} }) {
+    let result;
     try {
-      return await this._execute({ sessionId, tool, args });
+      result = await this._execute({ sessionId, tool, args });
     } catch (err) {
       const said = explainChromeError(err?.message || String(err), tool, args);
-      if (said === err?.message) throw err;
-      throw Object.assign(new Error(said), { btTimeout: err?.btTimeout });
+      const notes = this._takeDialogNotes(args.tab_id ?? null);
+      if (said === err?.message && !notes.length) throw err;
+      throw Object.assign(new Error([said, ...notes].join(' ')), { btTimeout: err?.btTimeout, btDialog: err?.btDialog });
     }
+    // Dialogs the page showed during this call (batch steps report their own).
+    if (result && typeof result === 'object' && !Array.isArray(result) && tool !== 'batch_actions') {
+      const notes = this._takeDialogNotes(result.tabId ?? args.tab_id ?? null);
+      if (notes.length) result.dialogs = notes;
+    }
+    return result;
   }
 
   async _execute({ sessionId, tool, args = {} }) {
@@ -1083,6 +1195,7 @@ export class ToolExecutor {
               r.matched ? `matched "${r.matched}"${r.ambiguous ? ` (1 of ${r.ambiguous} equal matches; use a ref to pick another)` : ''}` : '',
               r.navigated ? `navigated to ${r.url}` : '',
               r.trusted ? 'trusted' : '',
+              ...(r.dialogs || []),
             ].filter(Boolean);
             return `  [${s.step}] ${s.action}: ${s.ok ? 'OK' : 'FAIL (' + s.error + ')'}${extra.length ? ', ' + extra.join(', ') : ''} (${s.durationMs}ms)`;
           }),
@@ -1146,10 +1259,27 @@ export class ToolExecutor {
         return this.media.gifStatus();
       }
 
+      case 'handle_dialog': {
+        const tab = await this.resolveTab(args.tab_id);
+        await this.assertScriptable(tab, 'handle_dialog');
+        await this.assertNoOpenDialog(tab.id);
+        const accept = args.accept !== false;
+        await this.callDom(tab.id, 'setDialogPlan', { accept, prompt_text: args.prompt_text });
+        const answer = accept ? (args.prompt_text !== undefined ? `OK with the text ${JSON.stringify(String(args.prompt_text))}` : 'OK') : 'Cancel';
+        return {
+          tabId: tab.id,
+          armed: true,
+          note: `The next dialog this page shows in the next 60 s will be answered ${answer}. Now do the action that opens it.`,
+        };
+      }
+
       case 'execute_js': {
         const tab = await this.resolveTab(args.tab_id);
         await this.assertScriptable(tab, 'execute_js');
-        const [res] = await chrome.scripting.executeScript({
+        // Dialogs this code opens are the agent's: the engine answers them while it runs.
+        await this.callDom(tab.id, 'holdDialogs', { ms: 120000 });
+        const release = () => this.callDom(tab.id, 'holdDialogs', { ms: 0 }).catch(() => {});
+        const [res] = await this._unlessDialog(tab.id, chrome.scripting.executeScript({
           target: { tabId: tab.id },
           world: 'MAIN',
           func: async (codeStr) => {
@@ -1206,7 +1336,7 @@ export class ToolExecutor {
             }
           },
           args: [args.code],
-        });
+        })).finally(release);
         const out = res?.result;
         if (!out?.ok) throw new Error(out?.error || 'JavaScript execution failed');
         return out.note ? { value: out.value, note: out.note } : { value: out.value };
@@ -1214,6 +1344,7 @@ export class ToolExecutor {
 
       case 'inspect_console': {
         const tab = await this.ensureInjected(args.tab_id, { monitor: true });
+        await this.assertNoOpenDialog(tab.id);
         const [res] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           world: 'MAIN',
@@ -1225,6 +1356,7 @@ export class ToolExecutor {
 
       case 'inspect_network': {
         const tab = await this.ensureInjected(args.tab_id, { monitor: true });
+        await this.assertNoOpenDialog(tab.id);
         const [res] = await chrome.scripting.executeScript({
           target: { tabId: tab.id },
           world: 'MAIN',

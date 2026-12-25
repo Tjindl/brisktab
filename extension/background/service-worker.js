@@ -437,9 +437,18 @@ chrome.commands.onCommand.addListener(async (command) => {
 });
 
 // Messages from Popup & Side Panel UI
-chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   (async () => {
     switch (msg?.type) {
+      // From the engine in a page (see dom-engine.js): a dialog Brisktab didn't answer opened or closed.
+      case 'bt_dialog_opened':
+        if (typeof sender?.tab?.id === 'number' && sender.frameId === 0) executor.onDialogOpened(sender.tab.id, msg.dialog);
+        sendResponse({ ok: true });
+        break;
+      case 'bt_dialog_closed':
+        if (typeof sender?.tab?.id === 'number' && sender.frameId === 0) executor.onDialogClosed(sender.tab.id);
+        sendResponse({ ok: true });
+        break;
       case 'bt_get_state':
         sendResponse({ ok: true, data: await getUiSnapshotAsync() });
         break;

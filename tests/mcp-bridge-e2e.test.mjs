@@ -269,3 +269,12 @@ async function stopBridgeFor(home, port) {
     await new Promise((r) => setTimeout(r, 100));
   }
 }
+
+test('dialog notes reach the agent for text and screenshot results too', async () => {
+  const { formatMcpToolContent } = await import('../server/mcp-server.mjs');
+  const note = 'The page showed an alert: "Saved". Brisktab closed it (OK).';
+  assert.ok(formatMcpToolContent('read_page', { text: 'PAGE: x', dialogs: [note] })[0].text.endsWith(note));
+  const shot = formatMcpToolContent('screenshot', { imageBase64: 'AA==', width: 1, height: 1, dialogs: [note] });
+  assert.ok(shot[1].text.includes(note));
+  assert.deepEqual(JSON.parse(formatMcpToolContent('click', { clicked: true, dialogs: [note] })[0].text).dialogs, [note]);
+});

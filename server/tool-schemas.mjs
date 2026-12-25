@@ -492,6 +492,20 @@ export const TOOL_SCHEMAS = [
     },
   },
   {
+    name: 'handle_dialog',
+    description:
+      "Answer the next alert, confirm or prompt dialog the page shows (within 60 s). Call it before the action that opens the dialog. Without it, Brisktab answers dialogs its own actions open with Cancel (OK for an alert) and says so in that action's result, so a dialog never freezes the tab.",
+    inputSchema: {
+      type: 'object',
+      properties: {
+        tab_id: { type: 'integer', description: 'Target tab ID (defaults to active tab).' },
+        accept: { type: 'boolean', description: 'true answers OK, false answers Cancel.' },
+        prompt_text: { type: 'string', description: 'For a prompt dialog: the text to answer with (default: the text the page suggests).' },
+      },
+      required: ['accept'],
+    },
+  },
+  {
     name: 'execute_js',
     description:
       'Execute JavaScript in the page MAIN world and return the JSON-serialized result. Supports async/await expressions.',

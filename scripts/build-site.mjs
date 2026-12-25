@@ -28,7 +28,7 @@ const GROUPS = [
   ['Tabs, windows and browsers', ['tabs_list', 'tab_create', 'tab_close', 'tab_focus', 'resize_window', 'list_browsers', 'select_browser']],
   ['Navigation and waiting', ['navigate', 'wait_for']],
   ['Reading the page', ['read_page', 'read_tabs_batch', 'extract_text', 'find_elements', 'screenshot']],
-  ['Acting on the page', ['click', 'type_text', 'press_key', 'scroll', 'select_option', 'drag', 'upload_file', 'batch_actions']],
+  ['Acting on the page', ['click', 'type_text', 'press_key', 'scroll', 'select_option', 'drag', 'upload_file', 'handle_dialog', 'batch_actions']],
   ['Browser data', ['history_search', 'bookmarks_search', 'downloads']],
   ['Recording', ['record_gif']],
   ['Debugging', ['execute_js', 'inspect_console', 'inspect_network', 'cdp_command']],

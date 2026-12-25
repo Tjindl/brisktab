@@ -48,6 +48,47 @@
     };
   }
 
+  // alert/confirm/prompt stop the page until someone answers, and Chrome gives an extension no
+  // way to answer one that is already open. So the page asks Brisktab's engine first, through
+  // DOM events (they cross from this world to the engine's, synchronously): it answers dialogs
+  // that a Brisktab action opens, so they never freeze the tab. Any other dialog is shown as
+  // usual, and the engine tells Brisktab that one is open.
+  for (const type of ['alert', 'confirm', 'prompt']) {
+    const native = window[type];
+    if (typeof native !== 'function') continue;
+    window[type] = function (message, defaultValue) {
+      let answer = null;
+      const take = (e) => {
+        try {
+          answer = JSON.parse(e.detail);
+        } catch {
+          answer = null;
+        }
+      };
+      document.addEventListener('__bt_dialog_answer__', take);
+      try {
+        const text = (v) => (v === undefined ? '' : String(v)).slice(0, 2000);
+        document.dispatchEvent(
+          new CustomEvent('__bt_dialog_ask__', { detail: JSON.stringify({ type, message: text(message), defaultValue: text(defaultValue) }) })
+        );
+      } catch {
+        // a message that can't become text: show the dialog as usual
+      } finally {
+        document.removeEventListener('__bt_dialog_answer__', take);
+      }
+      if (answer?.handled) {
+        if (type === 'confirm') return !!answer.accept;
+        if (type === 'prompt') return answer.accept ? String(answer.promptText ?? defaultValue ?? '') : null;
+        return undefined;
+      }
+      try {
+        return native.apply(window, arguments);
+      } finally {
+        document.dispatchEvent(new CustomEvent('__bt_dialog_closed__'));
+      }
+    };
+  }
+
   window.addEventListener('error', (ev) => {
     pushRing(
       consoleLogs,

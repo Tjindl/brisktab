@@ -80,12 +80,12 @@ You need Node.js 18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc or
 
 ---
 
-## Available MCP Tools (30)
+## Available MCP Tools (31)
 
 - **Tabs, windows & browsers**: `tabs_list`, `tab_create`, `tab_close`, `tab_focus`, `resize_window`, `list_browsers`, `select_browser`
 - **Navigation & waiting**: `navigate` (URL, `back`, `forward`, `reload`), `wait_for` (selector, text, URL, idle, or `ms`)
 - **Perception**: `read_page` (`interactive`/`compact`/`full`, `diff: true`, scoped by `selector` or `ref`), `read_tabs_batch`, `extract_text`, `find_elements`, `screenshot` (CSS-pixel coordinates, Set-of-Marks `annotate`, `region` zoom)
-- **Interaction**: `click` (single/double/triple, hover, right-click), `type_text`, `press_key` (`repeat`), `scroll` (page, container, or the container under x/y), `select_option`, `drag`, `upload_file` (local paths or a screenshot, into file inputs or drop zones), `batch_actions` (up to 25 steps)
+- **Interaction**: `click` (single/double/triple, hover, right-click), `type_text`, `press_key` (`repeat`), `scroll` (page, container, or the container under x/y), `select_option`, `drag`, `upload_file` (local paths or a screenshot, into file inputs or drop zones), `handle_dialog` (answer the page's next alert, confirm or prompt), `batch_actions` (up to 25 steps)
 - **Browser data**: `history_search` (the user approves every search), `bookmarks_search`, `downloads` (list, or wait for a download and get its file path). Each needs an optional Chrome permission the user grants with one click the first time; turn them off again in the side panel under Browser data.
 - **Recording**: `record_gif` (frames captured after each action, clicks marked, saved to disk)
 - **Debugging**: `execute_js`, `inspect_console`, `inspect_network`, `cdp_command`

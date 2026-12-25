@@ -104,6 +104,8 @@ export function describeAction(tool, args = {}, target = '') {
       if (args.text) return forms('Waiting for', 'Waited for', 'find', q(args.text));
       if (args.selector) return forms('Waiting for', 'Waited for', 'find', args.selector.slice(0, 40));
       return forms('Waiting for', 'Waited for', 'wait for', 'the page to settle');
+    case 'handle_dialog':
+      return forms('Setting', 'Set', 'set', `the page's next dialog to ${args.accept === false ? 'Cancel' : 'OK'}`);
     case 'screenshot':
       return forms('Taking', 'Took', 'take', args.region ? 'a close-up screenshot' : 'a screenshot');
     case 'record_gif': {

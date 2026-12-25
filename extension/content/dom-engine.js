@@ -12,8 +12,73 @@
  */
 (() => {
   // Keep in sync with ENGINE_VERSION in background/tool-executor.js (a mismatch forces re-injection).
-  const ENGINE_VERSION = '1.10.0';
+  const ENGINE_VERSION = '1.11.0';
   if (window.__BT_DOM_ENGINE__?.version === ENGINE_VERSION) return;
+
+  // Page dialogs (see page-monitor.js, which asks here before showing one). A dialog that opens
+  // during a Brisktab action, or just after one, is answered here: as handle_dialog asked, else
+  // OK for an alert and Cancel for confirm and prompt (Cancel changes nothing). The action's
+  // result says what the page asked. Other dialogs are left to the user; Brisktab is told.
+  const DIALOG_GRACE_MS = 1500;
+  const dialogs = { plan: null, seen: [], busy: 0, lastActionEnd: 0, holdUntil: 0 };
+  const tellWorker = (msg) => {
+    try {
+      chrome.runtime.sendMessage(msg).catch(() => {});
+    } catch {
+      // the extension was reloaded: this copy of the engine is orphaned
+    }
+  };
+  const onDialogAsk = (e) => {
+    let d;
+    try {
+      d = JSON.parse(e.detail);
+    } catch {
+      return;
+    }
+    if (!d || !['alert', 'confirm', 'prompt'].includes(d.type)) return;
+    const plan = dialogs.plan && dialogs.plan.until > Date.now() ? dialogs.plan : null;
+    const duringAction = dialogs.busy > 0 || Date.now() < dialogs.holdUntil || Date.now() - dialogs.lastActionEnd < DIALOG_GRACE_MS;
+    if (!plan && !duringAction) {
+      tellWorker({ type: 'bt_dialog_opened', dialog: { type: d.type, message: d.message } });
+      return;
+    }
+    dialogs.plan = null; // one handle_dialog answers one dialog
+    const accept = plan ? !!plan.accept : d.type === 'alert';
+    const promptText = d.type === 'prompt' && accept ? String(plan?.promptText ?? d.defaultValue ?? '') : undefined;
+    dialogs.seen.push({ type: d.type, message: d.message, accept, promptText, asked: !!plan });
+    if (dialogs.seen.length > 10) dialogs.seen.shift();
+    document.dispatchEvent(new CustomEvent('__bt_dialog_answer__', { detail: JSON.stringify({ handled: true, accept, promptText }) }));
+  };
+  const onDialogClosed = () => tellWorker({ type: 'bt_dialog_closed' });
+  // A newer engine replaces an older one in the same world: only one may answer.
+  window.__BT_DIALOG_LISTENERS__?.forEach(([name, fn]) => document.removeEventListener(name, fn));
+  window.__BT_DIALOG_LISTENERS__ = [
+    ['__bt_dialog_ask__', onDialogAsk],
+    ['__bt_dialog_closed__', onDialogClosed],
+  ];
+  window.__BT_DIALOG_LISTENERS__.forEach(([name, fn]) => document.addEventListener(name, fn));
+
+  const dialogControl = {
+    begin() {
+      dialogs.busy++;
+    },
+    end() {
+      dialogs.busy = Math.max(0, dialogs.busy - 1);
+      dialogs.lastActionEnd = Date.now();
+    },
+    take() {
+      return dialogs.seen.splice(0);
+    },
+  };
+  /** While the agent's own code runs (execute_js), its dialogs count as an action's. */
+  function holdDialogs({ ms = 0 } = {}) {
+    dialogs.holdUntil = ms ? Date.now() + ms : 0;
+    return { held: !!ms };
+  }
+  function setDialogPlan({ accept, prompt_text, ttl_ms = 60000 } = {}) {
+    dialogs.plan = { accept: !!accept, promptText: prompt_text, until: Date.now() + ttl_ms };
+    return { armed: true };
+  }
 
   const refMap = new Map();
   let refSeq = 0;
@@ -1482,6 +1547,9 @@
 
   window.__BT_DOM_ENGINE__ = {
     version: ENGINE_VERSION,
+    dialogControl,
+    setDialogPlan,
+    holdDialogs,
     captureSnapshot,
     focusTarget,
     selectFocusedContents,

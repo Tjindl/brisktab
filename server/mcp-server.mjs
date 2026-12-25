@@ -406,6 +406,7 @@ export function formatMcpToolContent(toolName, result) {
     if (result.legend) {
       meta.push('Set-of-Marks Legend:\n' + result.legend);
     }
+    if (result.dialogs?.length) meta.push(result.dialogs.join('\n'));
     if (meta.length > 0) {
       blocks.push({ type: 'text', text: meta.join('\n\n') });
     }
@@ -418,7 +419,8 @@ export function formatMcpToolContent(toolName, result) {
       result.savedPercent > 0
         ? `\n[diff saved ~${result.savedTokens} tokens (${result.savedPercent}%), ${result._bridgeLatencyMs || 0}ms]`
         : '';
-    return [{ type: 'text', text: result.text + suffix }];
+    const dialogs = result.dialogs?.length ? '\n' + result.dialogs.join('\n') : '';
+    return [{ type: 'text', text: result.text + suffix + dialogs }];
   }
 
   return [{ type: 'text', text: JSON.stringify(result, null, 2) }];
