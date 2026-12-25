@@ -53,6 +53,14 @@ const NET_ERROR_HINTS = [
 // Chrome's own error strings, as Chrome words them, and what they mean for the agent: what
 // happened and what to do next. Messages that match none pass through unchanged.
 const CHROME_ERRORS = [
+  [
+    // A blank tab gets Chrome's "can't access" errors too: say what's really wrong.
+    (raw, url) =>
+      /^Cannot access contents of url "about:blank"/.test(raw) || (/^Cannot access contents/.test(raw) && (url === '' || /^about:blank/.test(url || '')))
+        ? []
+        : null,
+    () => "This tab is blank (about:blank), so there's nothing to read or act on yet. Open a page in it with navigate first.",
+  ],
   [/^No tab with id: (\d+)\.?$/, (m) => `Tab ${m[1]} isn't open anymore (it was closed). Call tabs_list to see the open tabs.`],
   [/^No window with id: (\d+)\.?$/, (m) => `Window ${m[1]} isn't open anymore. Call tabs_list to see the open windows and tabs.`],
   [
@@ -68,7 +76,7 @@ const CHROME_ERRORS = [
     (m) => `Frame ${m[1]} isn't in this tab anymore (the page navigated, or the frame was removed). Call read_page to see the page as it is now.`,
   ],
   [
-    /^Frame with ID \d+ was removed|^Could not establish connection\. Receiving end does not exist|^The message port closed before a response was received|^Cannot access contents of url "about:blank"/,
+    /^Frame with ID \d+ was removed|^Could not establish connection\. Receiving end does not exist|^The message port closed before a response was received/,
     (_m, tool) => `The page navigated or reloaded while ${tool} was running. Call read_page to see the new page, and check whether the action happened before trying it again.`,
   ],
   [
@@ -128,10 +136,10 @@ export function dialogOpenMessage(d, tabId) {
 }
 
 /** A raw Chrome error, said so that the agent knows what happened and what to do next. */
-export function explainChromeError(message, tool = 'this tool', args = {}) {
+export function explainChromeError(message, tool = 'this tool', args = {}, tabUrl) {
   const raw = String(message || '');
-  for (const [re, say] of CHROME_ERRORS) {
-    const m = re.exec(raw);
+  for (const [match, say] of CHROME_ERRORS) {
+    const m = typeof match === 'function' ? match(raw, tabUrl) : match.exec(raw);
     if (m) return say(m, tool, args, raw);
   }
   return raw;
@@ -261,6 +269,14 @@ export class ToolExecutor {
     const mine = this.dialogLog.filter((e) => tabId == null || e.tabId === tabId);
     if (mine.length) this.dialogLog = this.dialogLog.filter((e) => !mine.includes(e));
     return mine.map((e) => e.text);
+  }
+
+  async _tabUrl(tabId) {
+    try {
+      return (await this.resolveTab(tabId)).url || '';
+    } catch {
+      return undefined;
+    }
   }
 
   /** Throws a clear error for pages Chrome won't let an extension script. */
@@ -730,7 +746,10 @@ export class ToolExecutor {
     try {
       result = await this._execute({ sessionId, tool, args });
     } catch (err) {
-      const said = explainChromeError(err?.message || String(err), tool, args);
+      const raw = err?.message || String(err);
+      // Only on failure: the tab's address tells some of Chrome's errors apart (a blank tab).
+      const tabUrl = /^Cannot access contents/.test(raw) ? await this._tabUrl(args.tab_id) : undefined;
+      const said = explainChromeError(raw, tool, args, tabUrl);
       const notes = this._takeDialogNotes(args.tab_id ?? null);
       if (said === err?.message && !notes.length) throw err;
       throw Object.assign(new Error([said, ...notes].join(' ')), { btTimeout: err?.btTimeout, btDialog: err?.btDialog });

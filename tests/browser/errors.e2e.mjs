@@ -52,6 +52,13 @@ test("a tab showing Chrome's error page says so instead of a frame error", { ski
   assert.match(await failure('read_page', { tab_id: t.tabId }), /Chrome's error page .*failed to load/);
 });
 
+test('a blank tab says to open a page first, for every kind of tool', { skip, timeout: 30000 }, async () => {
+  const t = await h.call('tab_create', { url: 'about:blank' });
+  for (const [tool, extra] of [['read_page', {}], ['execute_js', { code: '1' }], ['click', { x: 5, y: 5 }], ['screenshot', {}]]) {
+    assert.match(await failure(tool, { tab_id: t.tabId, ...extra }), /tab is blank \(about:blank\).*navigate first/, tool);
+  }
+});
+
 test("extension pages are off-limits, said in words the agent can act on", { skip, timeout: 30000 }, async () => {
   const t = await h.call('tab_create', { url: `chrome-extension://${h.extId}/popup/popup.html` });
   // A built-in block rule covers these pages too, but it's Chrome's rule, not the user's.

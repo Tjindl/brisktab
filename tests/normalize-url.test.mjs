@@ -45,6 +45,11 @@ test('raw Chrome errors become what happened and what to do; other messages pass
   ];
   for (const [raw, want] of cases) assert.match(explainChromeError(raw, 'click'), want, raw);
 
+  // A blank tab: told by the tab's address when Chrome's message doesn't say.
+  assert.match(explainChromeError('Cannot access contents of url "about:blank". Extension manifest must request permission to access this host.', 'read_page'), /tab is blank .*navigate first/);
+  assert.match(explainChromeError('Cannot access contents of the page. Extension manifest must request permission to access the respective host.', 'screenshot', {}, 'about:blank'), /tab is blank/);
+  assert.match(explainChromeError('Cannot access contents of the page. Extension manifest must request permission to access the respective host.', 'screenshot', {}, 'https://chromewebstore.google.com/'), /off-limits/);
+
   assert.equal(
     explainChromeError(`{"code":-32602,"data":"Failed to deserialize params.url","message":"Invalid parameters"}`, 'cdp_command', { method: 'Page.navigate' }),
     "Chrome's debugger rejected Page.navigate: Invalid parameters (Failed to deserialize params.url)."
