@@ -5,7 +5,13 @@
 ### Per-app access
 - **Turn one AI app off in the side panel.** Settings has an AI apps list with a switch for each app that has used Brisktab. A turned-off app's actions are refused with a message telling it to stop and tell you. The status line names the connected apps ("Connected to Claude Code"). Apps report their own names (MCP `clientInfo`), so this keeps your apps apart; it is not a lock against other programs.
 
+### Page dialogs
+- **Alerts, confirms and prompts no longer freeze the tab.** A dialog opened by an agent action used to stop the page: the action failed after 10 s, and every call after it waited out the full 45 s. Brisktab now answers dialogs its own actions open, as they open: OK for an alert, Cancel for confirm and prompt (Cancel changes nothing), and the action's result says what the page asked. **`handle_dialog`** (new tool) chooses the answer for the next dialog, for example OK, or a prompt's text.
+- **Your own dialogs are left to you.** A dialog from your own browsing shows as usual; while it's open, the agent's calls on that tab fail at once with what the page asked, and ask the agent to have you answer it.
+
 ### Errors reach the agent
+- **Chrome's own errors are explained.** "No tab with id", "Frame with ID 0 is showing error page", DevTools or another extension holding the debugger, a page that navigated mid-action, Chrome's own pages and the Web Store, and `file://` pages without "Allow access to file URLs" each say what happened and what to do. The built-in `chrome://` rules no longer claim you blocked those pages.
+- **`execute_js`** errors show the page's error without Brisktab's wrapper in the stack, and a syntax error says the code didn't run. Code that ran but returned something that can't be sent (`window`, a function) is a result with a note instead of a failure the agent might repeat.
 - **Chrome disconnecting mid-action** fails the action at once with what happened, instead of after the 45 s timeout. Quitting Chrome is noticed right away too: a socket closed cleanly used to look connected until the heartbeat noticed, up to 65 s later.
 - **Pages that fail to load** are errors that say why (`net::ERR_NAME_NOT_RESOLVED`: the address doesn't exist, or there's no internet). Before, `navigate` reported success with Chrome's error page. `tab_create` reports `loadError`; a stopped or slow load comes back with a note.
 - **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type or an unknown option gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
@@ -14,6 +20,10 @@
 - **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
 
 ### Fixes
+- **Updating Node.js no longer breaks Brisktab.** Setup recorded the path of the Node it ran with, which for nvm includes the version, so after an update every app's Brisktab failed without a word. Apps and Chrome now run launchers in `~/.brisktab` that find Node 18 or newer again (PATH, Homebrew, Volta, fnm, nvm), and say so if there's none. `doctor` notices a moved Node.
+- **Two bridges starting at once** (an app and Chrome at the same moment) could leave one running that no app could reach. The bridge's port is now its start lock.
+- **The bridge answers only to `127.0.0.1`, `localhost` and `[::1]`,** so a web page can't read its status through DNS rebinding.
+- **The MCP server follows the protocol more closely:** it answers JSON-RPC batches, picks a protocol version it supports, uses the display name apps send (`clientInfo.title`), exits when its app closes, and logs unexpected errors instead of crashing. If Brisktab was removed, tool calls say so.
 - **Uploads over 1 MB work with native messaging.** Chrome caps a message from a native host at 1 MB, so big uploads were dropped and timed out after 45 s; the bridge now sends them in parts. An extension too old to join them gets a clear error.
 - **The native host no longer floods the computer with bridge starts.** When the bridge couldn't start, each failed attempt scheduled two more: about 400 starts in 8 seconds. It now retries with backoff, and exits with a message if Brisktab's files were removed.
 - The extension shows "Reconnecting" while the native host reconnects to a restarted bridge, instead of looking connected.

@@ -245,6 +245,12 @@
     <p>The message says why, for example another program using port 19229. Fix that, then run <code>npx brisktab setup</code>. <code>npx brisktab doctor</code> shows the same reason. The bridge writes it to <code>~/.brisktab/bridge.log</code>.</p>
     <h3>“Brisktab's bridge was removed from this computer”</h3>
     <p><code>~/.brisktab</code> was deleted, for example by <code>npx brisktab uninstall</code>, while the extension was still installed. Run <code>npx brisktab setup</code> to bring it back, or remove the extension too.</p>
+    <h3>“Tab … is showing a confirm dialog from the page”</h3>
+    <p>A page you were using opened an alert, confirm or prompt, which stops the page until someone answers it. Answer it in Chrome and the agent can go on. Dialogs that the agent's own actions open are answered by Brisktab as they open: Cancel, unless the agent asked for OK with <code>handle_dialog</code>, and the agent is told what the page asked.</p>
+    <h3>“Brisktab can't read or act on file:// pages until the user allows it”</h3>
+    <p>Chrome keeps extensions off files on your computer unless you allow it. Open <code>chrome://extensions</code>, click <b>Details</b> under Brisktab, and turn on <b>Allow access to file URLs</b>.</p>
+    <h3>“Node.js moved” in doctor, or “Brisktab can't find Node.js 18 or newer”</h3>
+    <p>Brisktab runs on the Node.js that setup found. After you update or move Node (for example with nvm), Brisktab looks for another Node 18 or newer and uses it; run <code>npx brisktab setup</code> again to record the new one. If there's none, install Node.js, then run setup.</p>
     <h3>Chrome shows “started debugging this browser”</h3>
     <p>That bar means an action used <code>trusted: true</code>, or the agent sent a DevTools command. Trusted input detaches 4 seconds after the last action. A session opened with <code>cdp_command</code> stays attached until the agent detaches it, or you click <b>Detach debugger</b> in settings under Troubleshooting.</p>
     <h3>Typing does nothing in a chat app or editor</h3>
