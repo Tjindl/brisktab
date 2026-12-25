@@ -272,6 +272,7 @@ function jsonClient(name, configFile, detectPath) {
     file: configFile,
     found: () => fs.existsSync(detectPath),
     isAdded: () => Boolean(readJson(configFile)?.mcpServers?.[SERVER_NAME]),
+    entry: () => readJson(configFile)?.mcpServers?.[SERVER_NAME] || null,
     add(entry) {
       const cfg = fs.existsSync(configFile) ? readJson(configFile) : {};
       if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
@@ -331,6 +332,7 @@ function agentClients(forcePlugin) {
       file: pluginDir,
       found: () => forcePlugin || fs.existsSync(path.join(h, '.gemini', 'antigravity')) || fs.existsSync(path.join(h, '.gemini', 'config')),
       isAdded: () => fs.existsSync(path.join(pluginDir, 'plugin.json')),
+      entry: () => readJson(path.join(pluginDir, 'mcp_config.json'))?.mcpServers?.[SERVER_NAME] || null,
       add(entry, root) {
         fs.rmSync(pluginDir, { recursive: true, force: true });
         fs.cpSync(path.join(root, 'antigravity-plugin'), pluginDir, { recursive: true });
@@ -512,7 +514,10 @@ async function runSetup(args) {
   // Which AI apps get access.
   const found = agentClients(args.forcePlugin).filter((cl) => cl.found());
   const current = found.map(hasAccess);
-  const wanted = await chooseAgents(found, current, args);
+  let wanted = await chooseAgents(found, current, args);
+  // With no choice to apply (no terminal, no --agents), who has access stays as it is, but their
+  // entries are refreshed: one from an older version names a Node path that an update removes.
+  if (!wanted && args.agents !== false && current.some(Boolean)) wanted = current.slice();
   let withAccess = found.filter((_, i) => current[i]).map((cl) => cl.name);
   let changed = [];
   if (wanted) {
@@ -663,7 +668,15 @@ async function runDoctor(args) {
   for (const cl of agentClients(args.forcePlugin).filter((cl) => cl.found())) {
     const added = hasAccess(cl);
     if (added) withAccess++;
-    lines.push([cl.name, added ? 'has access' : 'no access']);
+    let command = '';
+    try {
+      command = added ? cl.entry?.()?.command || '' : '';
+    } catch {
+      // unreadable settings were already counted as no access
+    }
+    const gone = typeof command === 'string' && path.isAbsolute(command) && !fs.existsSync(command);
+    lines.push([cl.name, !added ? 'no access' : gone ? "has access, but can't start Brisktab" : 'has access']);
+    if (gone) problems.push([`${cl.name} starts Brisktab with ${command}, which is gone (Node.js was updated or moved)`, 'npx brisktab setup']);
   }
   if (withAccess === 0) problems.push(['No AI app has access', 'npx brisktab agents']);
 

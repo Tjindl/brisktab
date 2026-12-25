@@ -221,6 +221,33 @@ test('--agents gives exactly the named apps access', { skip: process.platform ==
   }
 });
 
+test("an update refreshes the apps that have access, and doctor flags an entry whose Node is gone", { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  const file = path.join(m.home, '.cursor', 'mcp.json');
+  try {
+    const setupScript = npxCopy(m.tmp);
+    // How 1.6.0 left it: a fixed Node path, here one that an nvm update removed.
+    const old = { command: path.join(m.tmp, 'nvm', 'v20.1.0', 'bin', 'node'), args: [path.join(m.home, '.brisktab', 'app', 'bin', 'brisktab-mcp.mjs')] };
+    fs.writeFileSync(file, JSON.stringify({ mcpServers: { other: { command: 'x' }, brisktab: old } }));
+    const before = m.run(setupScript, 'doctor');
+    assert.match(before.stdout, /Cursor\s+has access, but can't start Brisktab/);
+    assert.match(before.stdout, new RegExp(`Cursor starts Brisktab with ${old.command.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}, which is gone`));
+    assert.match(before.stdout, /Fix:\S* npx brisktab setup/);
+
+    // Updating without a terminal (an agent running it) keeps who has access, with current entries.
+    const r = m.run(setupScript, 'setup');
+    assert.equal(r.status, 0, r.stderr);
+    const cfg = JSON.parse(fs.readFileSync(file, 'utf8'));
+    assert.deepEqual(cfg.mcpServers.brisktab, { command: path.join(m.home, '.brisktab', 'mcp'), args: [] });
+    assert.deepEqual(cfg.mcpServers.other, { command: 'x' });
+    assert.ok(!fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins', 'brisktab')), 'no app gains access');
+    assert.match(r.stdout, /Cursor has access/);
+    assert.doesNotMatch(m.run(setupScript, 'doctor').stdout, /can't start Brisktab/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
 test('without a terminal and without --agents, setup leaves apps alone and agents lists them', { skip: process.platform === 'win32' }, () => {
   const m = fakeMachine();
   try {
