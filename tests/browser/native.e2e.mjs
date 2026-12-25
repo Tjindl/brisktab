@@ -67,6 +67,9 @@ test('a store-style install connects through native messaging, with no token and
         '--no-first-run',
         '--no-default-browser-check',
         '--disable-features=DisableLoadExtensionCommandLineSwitch',
+        // With a throwaway HOME there's no login keychain, and on macOS Chromium's network
+        // service can wait on it indefinitely: page loads then never start.
+        '--use-mock-keychain',
         'about:blank',
       ],
       // Opened from the Dock, Chrome has only the system PATH: no Homebrew or nvm Node.
