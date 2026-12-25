@@ -117,6 +117,36 @@ test('setup leaves a settings file it cannot parse alone', { skip: process.platf
   }
 });
 
+test("setup leaves a read-only settings file, or one whose mcpServers isn't a set of servers, alone and says why", { skip: process.platform === 'win32' || process.getuid?.() === 0 }, () => {
+  const m = fakeMachine();
+  const file = path.join(m.home, '.cursor', 'mcp.json');
+  try {
+    const setupScript = npxCopy(m.tmp);
+    fs.writeFileSync(file, '{"mcpServers":["mine"]}');
+    const odd = m.run(setupScript, 'setup', '--agents', 'cursor');
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"mcpServers":["mine"]}');
+    assert.match(odd.stdout, /Cursor: ~\/\.cursor\/mcp\.json has an "mcpServers" that isn't a set of named servers, so it was left alone/);
+
+    fs.writeFileSync(file, '{"mcpServers":{}}');
+    fs.chmodSync(file, 0o444);
+    const ro = m.run(setupScript, 'setup', '--agents', 'cursor');
+    assert.equal(fs.readFileSync(file, 'utf8'), '{"mcpServers":{}}');
+    assert.match(ro.stdout, /Cursor: ~\/\.cursor\/mcp\.json can't be changed \(no permission to write it\), so it was left alone/);
+    assert.doesNotMatch(ro.stdout, /EACCES/);
+
+    // Taking access away hits the same wall: said plainly too.
+    fs.chmodSync(file, 0o644);
+    assert.equal(m.run(setupScript, 'setup', '--agents', 'cursor').status, 0);
+    fs.chmodSync(file, 0o444);
+    const off = m.run(setupScript, 'agents', '--agents', 'antigravity');
+    assert.match(off.stdout + off.stderr, /Cursor: ~\/\.cursor\/mcp\.json can't be changed \(no permission to write it\)/);
+    assert.doesNotMatch(off.stdout + off.stderr, /EACCES/);
+  } finally {
+    fs.chmodSync(file, 0o644);
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
 test('setup from a clone runs in place and allows an unpacked extension ID', { skip: process.platform === 'win32' }, () => {
   const m = fakeMachine();
   try {

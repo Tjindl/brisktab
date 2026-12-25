@@ -277,18 +277,34 @@ function jsonClient(name, configFile, detectPath) {
       if (!cfg || typeof cfg !== 'object' || Array.isArray(cfg)) {
         throw new Error(`${tilde(configFile)} isn't plain JSON, so it was left alone`);
       }
-      cfg.mcpServers = { ...(cfg.mcpServers || {}), [SERVER_NAME]: entry };
-      fs.mkdirSync(path.dirname(configFile), { recursive: true });
-      fs.writeFileSync(configFile, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+      // Merging into anything but an object would mangle what's there (a list becomes "0": ...).
+      const servers = cfg.mcpServers ?? {};
+      if (!servers || typeof servers !== 'object' || Array.isArray(servers)) {
+        throw new Error(`${tilde(configFile)} has an "mcpServers" that isn't a set of named servers, so it was left alone`);
+      }
+      cfg.mcpServers = { ...servers, [SERVER_NAME]: entry };
+      writeConfig(configFile, cfg);
     },
     remove() {
       const cfg = readJson(configFile);
       if (!cfg?.mcpServers?.[SERVER_NAME]) return false;
       delete cfg.mcpServers[SERVER_NAME];
-      fs.writeFileSync(configFile, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+      writeConfig(configFile, cfg);
       return true;
     },
   };
+}
+
+/** Write an app's settings file in place (through a symlink, as dotfile setups use). */
+function writeConfig(file, cfg) {
+  try {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(cfg, null, 2) + '\n', 'utf8');
+  } catch (err) {
+    if (!['EACCES', 'EPERM', 'EROFS'].includes(err?.code)) throw err;
+    const why = err.code === 'EROFS' ? 'it is on a read-only disk' : 'no permission to write it';
+    throw new Error(`${tilde(file)} can't be changed (${why}), so it was left alone`);
+  }
 }
 
 function readJson(file) {
