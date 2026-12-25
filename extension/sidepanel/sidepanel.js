@@ -1,3 +1,4 @@
+import { askWorker, showNotResponding } from '../ui/worker.js';
 import { describeAction, formatAgo, formatDuration, escapeHtml, hostOf, connectionLabel } from '../ui/describe.js';
 
 const $ = (id) => document.getElementById(id);
@@ -6,10 +7,16 @@ const expanded = new Set();
 const tabCache = new Map(); // tabId -> { title, url, favIconUrl } | null
 
 function send(msg) {
-  return chrome.runtime.sendMessage(msg).then((res) => {
-    if (res?.ok && res.data) render(res.data);
-    return res;
-  });
+  return askWorker(msg).then(
+    (res) => {
+      if (res?.ok && res.data) render(res.data);
+      return res;
+    },
+    (err) => {
+      showNotResponding(err?.message || String(err));
+      return { ok: false, error: err?.message || String(err) };
+    }
+  );
 }
 
 let toastTimer;
@@ -411,4 +418,6 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'bt_state_update' && msg.payload) render(msg.payload);
 });
 
-send({ type: 'bt_get_state' });
+send({ type: 'bt_get_state' }).then((res) => {
+  if (!res?.ok) showNotResponding(res?.error);
+});

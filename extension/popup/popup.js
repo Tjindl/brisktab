@@ -1,13 +1,20 @@
+import { askWorker, showNotResponding } from '../ui/worker.js';
 import { describeAction, formatAgo, formatDuration, connectionLabel } from '../ui/describe.js';
 
 const $ = (id) => document.getElementById(id);
 let state = null;
 
 function send(msg) {
-  return chrome.runtime.sendMessage(msg).then((res) => {
-    if (res?.ok && res.data) render(res.data);
-    return res;
-  });
+  return askWorker(msg).then(
+    (res) => {
+      if (res?.ok && res.data) render(res.data);
+      return res;
+    },
+    (err) => {
+      showNotResponding(err?.message || String(err));
+      return { ok: false, error: err?.message || String(err) };
+    }
+  );
 }
 
 function render(next) {
@@ -88,4 +95,6 @@ chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === 'bt_state_update' && msg.payload) render(msg.payload);
 });
 
-send({ type: 'bt_get_state' });
+send({ type: 'bt_get_state' }).then((res) => {
+  if (!res?.ok) showNotResponding(res?.error);
+});
