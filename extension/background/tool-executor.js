@@ -279,6 +279,69 @@ export class ToolExecutor {
     }
   }
 
+  /**
+   * execute_js for a page whose Content-Security-Policy forbids compiling strings (GitHub, Google,
+   * banks...): Chrome's debugger evaluates code exempt from page CSP. Same rules as in the page:
+   * an expression or else a function body, decided by compiling (which runs nothing).
+   */
+  async evalWithDebugger(tabId, code) {
+    const forms = [`(async () => (${code}\n))()`, `(async () => { ${code}\n})()`];
+    this.cdp.hold(tabId);
+    try {
+      let expression = null;
+      let syntax = '';
+      await this.cdp.sendCommand(tabId, 'Runtime.enable'); // compileScript needs it; enabling twice is harmless
+      for (const form of forms) {
+        const c = await this.cdp.sendCommand(tabId, 'Runtime.compileScript', { expression: form, sourceURL: '', persistScript: false });
+        if (!c.exceptionDetails) {
+          expression = form;
+          break;
+        }
+        syntax = String(c.exceptionDetails.exception?.description || c.exceptionDetails.text || '').split('\n')[0];
+      }
+      if (!expression) {
+        return {
+          ok: false,
+          error: `The code didn't run: JavaScript syntax error, ${syntax.replace(/^SyntaxError: /, '')}. execute_js runs an expression, or the body of an async function (use return to give back a value).`,
+        };
+      }
+      let r;
+      try {
+        r = await this.cdp.sendCommand(tabId, 'Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true, userGesture: true });
+      } catch (err) {
+        // The code ran; only its result couldn't be sent back (a circular object such as window).
+        return {
+          ok: true,
+          value: null,
+          note: `The code ran, but its result can't be sent as JSON (${String(err?.message || err).replace(/^\{.*"message":"([^"]+)".*\}$/, '$1')}). Return plain data instead (strings, numbers, booleans, arrays, plain objects).`,
+        };
+      }
+      if (r.exceptionDetails) {
+        const ex = r.exceptionDetails.exception || {};
+        if (ex.type === 'object' && ex.subtype === 'error') {
+          const [first, ...frames] = String(ex.description || '').split('\n');
+          const where = frames.filter((l) => /\((https?|file):|at (https?|file):/.test(l)).slice(0, 5);
+          return { ok: false, error: [`The code threw ${first}`, ...where].join('\n') };
+        }
+        const value = 'value' in ex ? JSON.stringify(ex.value) : ex.description || ex.type;
+        return { ok: false, error: `The code threw the value ${value}` };
+      }
+      const res = r.result || {};
+      if (res.type === 'undefined') return { ok: true, value: null };
+      // NaN, Infinity, -0: what JSON makes of them in the page, null.
+      if (res.type === 'number' && res.unserializableValue) return { ok: true, value: null };
+      if (res.type !== 'function' && res.type !== 'symbol' && res.type !== 'bigint' && 'value' in res) return { ok: true, value: res.value };
+      const kind = res.type === 'bigint' ? 'BigInt' : res.type;
+      return {
+        ok: true,
+        value: null,
+        note: `The code ran, but its result (a ${kind}) can't be sent as JSON. Return plain data instead (strings, numbers, booleans, arrays, plain objects).`,
+      };
+    } finally {
+      this.cdp.touch(tabId);
+    }
+  }
+
   /** Throws a clear error for pages Chrome won't let an extension script. */
   async assertScriptable(tab, tool = 'this tool') {
     if (isRestrictedChromeUrl(tab.url)) {
@@ -1309,6 +1372,8 @@ export class ToolExecutor {
               try {
                 fn = new Function(`return (async () => (${codeStr}))();`);
               } catch (err) {
+                // The page's Content-Security-Policy forbids compiling strings here.
+                if (err instanceof EvalError || /Content Security Policy/i.test(err?.message || '')) return { ok: false, csp: true };
                 if (!(err instanceof SyntaxError)) throw err;
                 try {
                   fn = new Function(`return (async () => { ${codeStr}\n})();`);
@@ -1355,7 +1420,9 @@ export class ToolExecutor {
             }
           },
           args: [args.code],
-        })).finally(release);
+        }))
+          .then(async ([r]) => (r?.result?.csp ? [{ result: await this.evalWithDebugger(tab.id, args.code) }] : [r]))
+          .finally(release);
         const out = res?.result;
         if (!out?.ok) throw new Error(out?.error || 'JavaScript execution failed');
         return out.note ? { value: out.value, note: out.note } : { value: out.value };
