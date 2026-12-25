@@ -584,14 +584,19 @@ export class BridgeDaemon {
       });
     }
 
-    // Queue briefly in case the Chrome MV3 service worker is waking up/reconnecting
+    // Queue in case the extension is on its way: just after the bridge started (Chrome's native
+    // host retries for a few seconds), or just after it dropped (the extension reconnects within
+    // its 24 s heartbeat). Otherwise Chrome is closed or the extension is missing, and waiting
+    // the full time on every call only slows the agent down.
+    const now = Date.now();
+    const reconnecting = now - this.startedAt < 15000 || (this.extensionLostAt && now - this.extensionLostAt < 60000);
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         const idx = this.queued.findIndex((q) => q.payload.id === payload.id);
         if (idx !== -1) this.queued.splice(idx, 1);
         this.stats.failedCalls++;
         reject(new Error(this._notConnectedMessage()));
-      }, this.queueWaitMs);
+      }, reconnecting ? this.queueWaitMs : Math.min(this.queueWaitMs, 1000));
 
       this.queued.push({
         payload,

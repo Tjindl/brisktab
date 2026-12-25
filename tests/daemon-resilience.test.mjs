@@ -209,3 +209,24 @@ test('bridges started at the same moment leave exactly one, and it can be reache
     }
   }
 });
+
+test('with Chrome gone for a while, a call fails after a short wait; right after start or a drop it waits for a reconnect', async () => {
+  const daemon = new BridgeDaemon({ ipcPath: '/unused', token: 't', config: {}, queueWaitMs: 3000 });
+  const timeCall = async () => {
+    const t0 = Date.now();
+    await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }));
+    return Date.now() - t0;
+  };
+  // Just started: Chrome's native host or the extension may still be on its way.
+  assert.ok((await timeCall()) >= 2900, 'waits the full time right after the bridge starts');
+
+  // Up for a while, and no Chrome: nothing is about to reconnect.
+  daemon.startedAt = Date.now() - 60000;
+  assert.ok((await timeCall()) < 1500, 'fails fast when nothing is reconnecting');
+
+  // Chrome dropped a moment ago: its extension reconnects within its 24 s heartbeat.
+  daemon.extensionLostAt = Date.now() - 20000;
+  assert.ok((await timeCall()) >= 2900, 'waits for an extension that just dropped');
+  daemon.extensionLostAt = Date.now() - 5 * 60000;
+  assert.ok((await timeCall()) < 1500, 'fails fast when Chrome left minutes ago');
+});

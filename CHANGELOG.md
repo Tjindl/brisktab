@@ -16,6 +16,7 @@
 - **Pages that fail to load** are errors that say why (`net::ERR_NAME_NOT_RESOLVED`: the address doesn't exist, or there's no internet). Before, `navigate` reported success with Chrome's error page. `tab_create` reports `loadError`; a stopped or slow load comes back with a note.
 - **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type or an unknown option gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
 - **A page that stops responding** is reported after one wait, with what may cause it (a dialog such as an alert), instead of being retried for a second timeout.
+- **With Chrome closed, calls fail in about a second** instead of 6. The bridge still waits up to 6 s when Chrome may be about to reconnect: just after the bridge starts, and for a minute after Chrome drops.
 - **A bridge that won't start** says why (for example, another program on port 19229), to the agent, in the extension and in `doctor`, from `~/.brisktab/bridge.log`.
 - **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
 
