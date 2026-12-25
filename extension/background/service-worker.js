@@ -140,6 +140,18 @@ function broadcastUiState() {
     .catch(() => {});
 }
 
+const MASK = '••••••';
+
+/** The call's args as the log keeps them: secret-field text (the result says which) masked. */
+function maskSecretText(tool, args, result) {
+  if (tool === 'type_text' && result?.secret) return { ...args, text: MASK };
+  if (tool === 'batch_actions' && result?.secretSteps?.length && Array.isArray(args?.actions)) {
+    const secret = new Set(result.secretSteps);
+    return { ...args, actions: args.actions.map((s, i) => (secret.has(i) ? { ...s, text: MASK } : s)) };
+  }
+  return args;
+}
+
 function summarizeArgs(tool, args = {}) {
   if (tool === 'navigate') return `navigate -> ${args.url || ''}`;
   if (tool === 'click') return `click ${args.ref || args.selector || (args.target_text ? `"${args.target_text}"` : `(${args.x},${args.y})`)}`;
@@ -378,12 +390,14 @@ async function handleToolRequest({ sessionId, sessionName = '', tool, args }) {
   try {
     const result = await executor.execute({ sessionId, tool, args });
     if (tool !== 'batch_actions' && typeof tabId === 'number') captureGifFrameAfter(tool, tabId, result);
+    // Text typed into a password, one-time-code or card field stays out of the log and its exports.
+    const logged = maskSecretText(tool, args, result);
     recorder.record({
       tool,
       tabId,
       domain: extractHostname(targetUrl),
-      summary: summarizeArgs(tool, args),
-      args,
+      summary: summarizeArgs(tool, logged),
+      args: logged,
       ok: true,
       durationMs: Date.now() - started,
       target: typeof result?.name === 'string' ? result.name.slice(0, 60) : '',

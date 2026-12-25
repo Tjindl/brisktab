@@ -12,7 +12,7 @@
  */
 (() => {
   // Keep in sync with ENGINE_VERSION in background/tool-executor.js (a mismatch forces re-injection).
-  const ENGINE_VERSION = '1.11.0';
+  const ENGINE_VERSION = '1.12.0';
   if (window.__BT_DOM_ENGINE__?.version === ENGINE_VERSION) return;
 
   // Page dialogs (see page-monitor.js, which asks here before showing one). A dialog that opens
@@ -250,10 +250,23 @@
     return text || cleanText(title || '');
   }
 
+  // Fields whose value never leaves the page: passwords, one-time codes, card details. Sites mark
+  // them with type=password or the standard autocomplete tokens (which password managers rely on).
+  const SECRET_AUTOCOMPLETE = /(^|\s)(current-password|new-password|one-time-code|cc-number|cc-csc|cc-exp|cc-exp-month|cc-exp-year)(\s|$)/i;
+  function isSecretField(el) {
+    if (!el || (el.tagName !== 'INPUT' && el.tagName !== 'TEXTAREA')) return false;
+    return String(el.type || '').toLowerCase() === 'password' || SECRET_AUTOCOMPLETE.test(el.getAttribute('autocomplete') || '');
+  }
+
+  /** After trusted typing: was the focused field a secret one (so the text isn't logged)? */
+  function focusedIsSecret() {
+    return { secret: isSecretField(deepActiveElement()) };
+  }
+
   function getElementValue(el) {
+    if (isSecretField(el)) return el.value ? '••••••' : '';
     if (el.tagName === 'INPUT') {
       const t = (el.type || 'text').toLowerCase();
-      if (t === 'password') return el.value ? '••••••' : '';
       if (t === 'checkbox' || t === 'radio' || t === 'submit' || t === 'button') return undefined;
       return cleanText(el.value, 120);
     }
@@ -1039,6 +1052,7 @@
       tag: el.tagName?.toLowerCase(),
       length: text.length,
       pressedEnter: press_enter,
+      ...(isSecretField(el) ? { secret: true } : {}),
       ...(textMatch || {}),
     };
   }
@@ -1553,6 +1567,7 @@
     captureSnapshot,
     focusTarget,
     selectFocusedContents,
+    focusedIsSecret,
     settle,
     armSettle,
     settleProbe,

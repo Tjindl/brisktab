@@ -4,7 +4,7 @@ import { formatFullSnapshot, diffSnapshots } from '../shared/snapshot-diff.js';
 import { historySearch, bookmarksSearch, downloadsList, downloadsWait } from './browser-data.js';
 
 // Keep in sync with ENGINE_VERSION in content/dom-engine.js.
-const ENGINE_VERSION = '1.11.0';
+const ENGINE_VERSION = '1.12.0';
 
 // After an action, wait until the DOM is quiet this long (and fetches finished), capped at max.
 const ACTION_SETTLE = { quiet_ms: 50, max_ms: 2000 };
@@ -1106,10 +1106,12 @@ export class ToolExecutor {
                 if (sel.hadContent) await this.cdp.trustedKey(tab.id, 'Backspace');
               }
               await this.cdp.trustedType(tab.id, text);
+              const { secret } = await this.callDom(tab.id, 'focusedIsSecret', {}).catch(() => ({ secret: false }));
               if (args.press_enter) await this.cdp.trustedKey(tab.id, 'Enter');
               return {
                 typed: true,
                 trusted: true,
+                ...(secret ? { secret: true } : {}),
                 length: text.length,
                 pressedEnter: !!args.press_enter,
                 name: target?.name,
@@ -1328,9 +1330,11 @@ export class ToolExecutor {
           summaryLines.push('', snapshotInfo.text);
         }
 
+        const secretSteps = stepResults.filter((s) => s.result?.secret).map((s) => s.step);
         return {
           completedSteps: succeeded,
           totalSteps: actions.length,
+          ...(secretSteps.length ? { secretSteps } : {}),
           savedTokens: snapshotInfo?.savedTokens || 0,
           savedPercent: snapshotInfo?.savedPercent || 0,
           text: summaryLines.join('\n'),
