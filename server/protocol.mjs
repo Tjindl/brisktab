@@ -2,10 +2,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
 
 export const NATIVE_HOST_NAME = 'com.brisktab.bridge';
 export const DEFAULT_WS_PORT = 19229;
 export const PROTOCOL_VERSION = '1.0.0';
+export const STORE_EXTENSION_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
+export const STORE_URL = `https://chromewebstore.google.com/detail/brisktab/${STORE_EXTENSION_ID}`;
 
 export function getConfigDir() {
   const custom = process.env.BRISKTAB_HOME;
@@ -76,4 +79,45 @@ export function ensureBridgeConfig() {
 
 export function createId(prefix = 'req') {
   return `${prefix}_${Date.now().toString(36)}_${crypto.randomBytes(4).toString('hex')}`;
+}
+
+export function getBridgeLogPath() {
+  return path.join(getConfigDir(), 'bridge.log');
+}
+
+/**
+ * Start the bridge daemon in the background. Its stderr goes to bridge.log, so a bridge that
+ * won't start (port taken, files missing) leaves the reason behind for lastBridgeError().
+ */
+export function spawnBridgeDaemon(script) {
+  let log = 'ignore';
+  try {
+    const logPath = getBridgeLogPath();
+    fs.mkdirSync(getConfigDir(), { recursive: true, mode: 0o700 });
+    // Start the log over once it passes 256 KB, so it can't grow without bound.
+    const tooBig = fs.existsSync(logPath) && fs.statSync(logPath).size > 256 * 1024;
+    log = fs.openSync(logPath, tooBig ? 'w' : 'a', 0o600);
+  } catch {
+    log = 'ignore';
+  }
+  try {
+    const child = spawn(process.execPath, [script], { detached: true, stdio: ['ignore', 'ignore', log], env: process.env });
+    child.unref();
+  } finally {
+    if (typeof log === 'number') fs.closeSync(log);
+  }
+}
+
+/** Why the bridge last failed to start, from bridge.log, or '' if it didn't. */
+export function lastBridgeError({ sinceMs = 0 } = {}) {
+  try {
+    const logPath = getBridgeLogPath();
+    if (fs.statSync(logPath).mtimeMs < sinceMs) return '';
+    const lines = fs.readFileSync(logPath, 'utf8').trim().split('\n');
+    const last = lines.at(-1) || '';
+    const m = /\[brisktab-bridge\] failed to start: (.*)$/.exec(last);
+    return m ? m[1] : '';
+  } catch {
+    return '';
+  }
 }

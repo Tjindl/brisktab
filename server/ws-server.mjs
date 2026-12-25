@@ -46,6 +46,9 @@ export class WebSocketConnection extends EventEmitter {
 
     socket.setNoDelay(true);
     socket.on('data', (chunk) => this._onData(chunk));
+    // HTTP servers keep sockets half-open, so a peer that just closes its end (Chrome quitting)
+    // would otherwise never produce 'close' and would look connected until the heartbeat noticed.
+    socket.on('end', () => socket.end());
     socket.on('close', () => this._markClosed(1006, 'Socket closed'));
     socket.on('error', (err) => {
       this.emit('error', err);

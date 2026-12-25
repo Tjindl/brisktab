@@ -3,7 +3,7 @@ import net from 'node:net';
 import crypto from 'node:crypto';
 import { URL, fileURLToPath } from 'node:url';
 import { LocalWebSocketServer } from './ws-server.mjs';
-import { ensureBridgeConfig, createId, PROTOCOL_VERSION } from './protocol.mjs';
+import { ensureBridgeConfig, createId, PROTOCOL_VERSION, STORE_URL } from './protocol.mjs';
 
 // Reported in /health so setup can tell a bridge left running from an older release.
 const PACKAGE_VERSION = JSON.parse(
@@ -17,6 +17,13 @@ function timingSafeEqualStr(a, b) {
   if (bufA.length !== bufB.length) return false;
   return crypto.timingSafeEqual(bufA, bufB);
 }
+
+// Chrome refuses a message from a native host over 1 MB. Bigger requests (uploads) go in parts
+// of at most CHUNK_CHARS characters, which stay under the limit even when every one needs escaping.
+const NATIVE_SAFE_BYTES = 900 * 1024;
+const CHUNK_CHARS = 128 * 1024;
+
+const cleanName = (name) => (typeof name === 'string' && name !== 'Agent' ? name.trim().slice(0, 60) : '');
 
 /**
  * Local Bridge Daemon:
@@ -59,6 +66,9 @@ export class BridgeDaemon {
     // sessionId -> browser instanceId chosen with select_browser
     this.browserSelection = new Map();
 
+    // When the last extension left, so "not connected" can say how long ago.
+    this.extensionLostAt = 0;
+
     this.heartbeatTimer = null;
     this.stats = {
       totalCalls: 0,
@@ -72,7 +82,7 @@ export class BridgeDaemon {
     if (process.platform !== 'win32' && fs.existsSync(this.ipcPath)) {
       const alive = await this._isIpcAlive();
       if (alive) {
-        throw new Error(`Bridge daemon already running on ${this.ipcPath}`);
+        throw Object.assign(new Error(`Bridge daemon already running on ${this.ipcPath}`), { code: 'BT_ALREADY_RUNNING' });
       }
       try {
         fs.unlinkSync(this.ipcPath);
@@ -91,7 +101,7 @@ export class BridgeDaemon {
         if (ext.transport === 'websocket') {
           if (now - ext.lastPongAt > 65000) {
             ext.close?.();
-            this.extensions.delete(id);
+            this._onExtensionGone(id);
             continue;
           }
           ext.ping?.('hb');
@@ -231,10 +241,7 @@ export class BridgeDaemon {
         }
       });
 
-      ws.on('close', () => {
-        this.extensions.delete(extId);
-        this._broadcastSessionCount();
-      });
+      ws.on('close', () => this._onExtensionGone(extId));
 
       ws.sendJson({
         type: 'bridge_hello',
@@ -284,7 +291,8 @@ export class BridgeDaemon {
             this.sessions.set(entityId, {
               sessionId: entityId,
               socket,
-              name: msg.name || 'Agent',
+              // 1.6.0 and older servers all say 'Agent'; '' means "not known".
+              name: cleanName(msg.name),
               connectedAt: Date.now(),
             });
             sendLine({
@@ -319,6 +327,12 @@ export class BridgeDaemon {
         if (role === 'mcp-client') {
           if (msg.type === 'status') {
             sendLine({ type: 'status_result', id: msg.id, result: this.getStatus() });
+          } else if (msg.type === 'session_info') {
+            const session = this.sessions.get(entityId);
+            if (session) {
+              session.name = cleanName(msg.name);
+              this._broadcastSessionCount();
+            }
           } else if (msg.type === 'tool_call') {
             this.invokeExtensionTool({
               sessionId: entityId,
@@ -350,12 +364,34 @@ export class BridgeDaemon {
         }
         this._broadcastSessionCount();
       } else if (role === 'native-extension' && entityId) {
-        this.extensions.delete(entityId);
+        this._onExtensionGone(entityId);
       }
     };
 
     socket.on('close', cleanup);
     socket.on('error', cleanup);
+  }
+
+  /**
+   * An extension connection ended. Calls it was running can't be answered any more: fail them now
+   * with the reason instead of leaving the agent to wait for the timeout.
+   */
+  _onExtensionGone(extId) {
+    if (!this.extensions.delete(extId)) return;
+    if (this.extensions.size === 0) this.extensionLostAt = Date.now();
+    for (const [id, req] of this.pending) {
+      if (req.extId !== extId) continue;
+      clearTimeout(req.timer);
+      this.pending.delete(id);
+      this.stats.failedCalls++;
+      req.reject(
+        new Error(
+          `Chrome disconnected while running ${req.tool} (Chrome was closed, or the Brisktab extension restarted or was turned off). ` +
+            'The action may or may not have happened: check the page with read_page or screenshot before trying it again.'
+        )
+      );
+    }
+    this._broadcastSessionCount();
   }
 
   _handleExtensionMessage(extId, msg) {
@@ -467,9 +503,14 @@ export class BridgeDaemon {
     return this.listBrowsers(sessionId);
   }
 
+  _sessionList() {
+    return [...this.sessions.values()].map((s) => ({ name: s.name, connectedAt: s.connectedAt }));
+  }
+
   _broadcastSessionCount() {
+    const sessions = this._sessionList();
     for (const ext of this.extensions.values()) {
-      ext.send({ type: 'sessions_update', count: this.sessions.size });
+      ext.send({ type: 'sessions_update', count: sessions.length, sessions });
     }
   }
 
@@ -503,6 +544,8 @@ export class BridgeDaemon {
       type: 'tool_request',
       id: createId('call'),
       sessionId,
+      // Which app is asking, so the extension can apply the user's per-app switch.
+      sessionName: this.sessions.get(sessionId)?.name || '',
       tool,
       args,
     };
@@ -520,11 +563,7 @@ export class BridgeDaemon {
         const idx = this.queued.findIndex((q) => q.payload.id === payload.id);
         if (idx !== -1) this.queued.splice(idx, 1);
         this.stats.failedCalls++;
-        reject(
-          new Error(
-            'Chrome extension is not connected. Open Chrome, ensure "Brisktab" is loaded/enabled, and verify the bridge token in the extension popup or run `npm run doctor`.'
-          )
-        );
+        reject(new Error(this._notConnectedMessage()));
       }, this.queueWaitMs);
 
       this.queued.push({
@@ -537,29 +576,76 @@ export class BridgeDaemon {
     });
   }
 
+  /** Send a request, in parts when native messaging can't carry it whole. A string return is an error. */
+  _sendToExtension(ext, payload) {
+    if (ext.transport !== 'native') return ext.send(payload);
+    const json = JSON.stringify(payload);
+    if (Buffer.byteLength(json) <= NATIVE_SAFE_BYTES) return ext.send(payload);
+    if (!ext.meta?.features?.includes('chunks')) {
+      return (
+        `${payload.tool} is too big to pass to this version of the Brisktab extension (${(json.length / 1048576).toFixed(1)} MB; ` +
+        'it takes up to 1 MB). Ask the user to update the extension: chrome://extensions, Developer mode, Update.'
+      );
+    }
+    const total = Math.ceil(json.length / CHUNK_CHARS);
+    for (let index = 0; index < total; index++) {
+      const data = json.slice(index * CHUNK_CHARS, (index + 1) * CHUNK_CHARS);
+      if (ext.send({ type: 'chunk', id: payload.id, index, total, data }) === false) return false;
+    }
+    return true;
+  }
+
+  _notConnectedMessage() {
+    if (this.extensionLostAt) {
+      const ago = Math.max(1, Math.round((Date.now() - this.extensionLostAt) / 1000));
+      return (
+        `Chrome disconnected from Brisktab ${ago} s ago: Chrome was closed, or the Brisktab extension was turned off or is restarting. ` +
+        'Ask the user to open Chrome, then try again. If it doesn\'t reconnect, ask them to run npx brisktab doctor in a terminal.'
+      );
+    }
+    return (
+      "Brisktab can't reach Chrome: the Brisktab extension isn't connected. Ask the user to open Chrome and check that the " +
+      `Brisktab extension is installed and turned on (${STORE_URL}). It connects by itself within about 15 seconds. ` +
+      'If it still doesn\'t, ask them to run npx brisktab doctor in a terminal.'
+    );
+  }
+
   _dispatchToExtension(ext, payload, resolve, reject, timeoutMs) {
     const startedAt = Date.now();
     const timer = setTimeout(() => {
       this.pending.delete(payload.id);
       this.stats.failedCalls++;
-      reject(new Error(`Tool "${payload.tool}" timed out after ${timeoutMs}ms`));
+      reject(
+        new Error(
+          `Chrome didn't finish ${payload.tool} within ${Math.round(timeoutMs / 1000)} s. The page may be very slow, frozen, ` +
+            'or blocked by a dialog such as an alert. Take a screenshot to see the tab before trying again, and ask the user to close any dialog.'
+        )
+      );
     }, timeoutMs);
 
     this.pending.set(payload.id, {
       resolve,
       reject,
       timer,
+      extId: ext.id,
       sessionId: payload.sessionId,
       tool: payload.tool,
       startedAt,
     });
 
-    const sent = ext.send(payload);
+    const sent = this._sendToExtension(ext, payload);
+    if (typeof sent === 'string') {
+      clearTimeout(timer);
+      this.pending.delete(payload.id);
+      this.stats.failedCalls++;
+      reject(new Error(sent));
+      return;
+    }
     if (sent === false) {
       clearTimeout(timer);
       this.pending.delete(payload.id);
       this.stats.failedCalls++;
-      reject(new Error('Failed to send message to Chrome extension transport'));
+      reject(new Error(`Couldn't send ${payload.tool} to Chrome: the connection to the extension just closed. Try again in a few seconds.`));
     }
   }
 
@@ -585,6 +671,7 @@ export class BridgeDaemon {
       extensions,
       connectedExtensionCount: extensions.length,
       activeSessions: this.sessions.size,
+      sessions: this._sessionList(),
       stats: {
         ...this.stats,
         avgLatencyMs:
@@ -607,7 +694,15 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       );
     })
     .catch((err) => {
-      process.stderr.write(`[brisktab-bridge] failed to start: ${err.message}\n`);
+      // Two starters raced (an agent and Chrome) and the other one won, which is fine. A taken
+      // socket path means the same; only a taken TCP port (err.port set) is a real conflict.
+      if (err.code === 'BT_ALREADY_RUNNING' || (err.code === 'EADDRINUSE' && !err.port)) process.exit(0);
+      // One line, read back by lastBridgeError() so agents and the extension can show it.
+      const why =
+        err.code === 'EADDRINUSE'
+          ? `port ${daemon.wsPort} is already in use by another program. Free it, or choose another port with BRISKTAB_PORT=<port> npx brisktab setup`
+          : err.message;
+      process.stderr.write(`[brisktab-bridge] failed to start: ${why}\n`);
       process.exit(1);
     });
 

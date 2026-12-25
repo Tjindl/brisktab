@@ -1,10 +1,10 @@
 import net from 'node:net';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { TOOL_SCHEMAS } from './tool-schemas.mjs';
-import { ensureBridgeConfig, createId } from './protocol.mjs';
+import { ensureBridgeConfig, createId, spawnBridgeDaemon, lastBridgeError } from './protocol.mjs';
+import { checkToolArgs } from './tool-args.mjs';
 import { readFilesForUpload, saveGif } from './local-files.mjs';
 
 // PROTOCOL_VERSION is the daemon/extension wire version; clients should see the release.
@@ -43,19 +43,23 @@ export class BridgeIpcClient {
         if (!this.autoStartDaemon) {
           throw new Error(`Could not connect to bridge daemon at ${this.ipcPath}`);
         }
+        const spawnedAt = Date.now();
         this._spawnDaemon();
-        const deadline = Date.now() + 5000;
-        let lastErr;
+        const deadline = spawnedAt + 5000;
         while (Date.now() < deadline) {
           await new Promise((r) => setTimeout(r, 120));
           try {
             await this._connectOnce();
             return;
-          } catch (err) {
-            lastErr = err;
+          } catch {
+            // A bridge that failed to start says why in its log; stop waiting once it has.
+            const why = lastBridgeError({ sinceMs: spawnedAt - 1000 });
+            if (why) throw new Error(`Brisktab's bridge won't start: ${why}`);
           }
         }
-        throw lastErr || new Error('Timed out waiting for bridge daemon');
+        throw new Error(
+          "Brisktab's bridge didn't start within 5 seconds. Ask the user to run npx brisktab doctor in a terminal and share what it says."
+        );
       }
     })();
 
@@ -67,12 +71,16 @@ export class BridgeIpcClient {
   }
 
   _spawnDaemon() {
-    const child = spawn(process.execPath, [DAEMON_SCRIPT], {
-      detached: true,
-      stdio: 'ignore',
-      env: process.env,
-    });
-    child.unref();
+    spawnBridgeDaemon(DAEMON_SCRIPT);
+  }
+
+  /** The app this server runs in (from MCP initialize), so the user can tell sessions apart and turn one off. */
+  setClientName(name) {
+    if (!name || name === this.sessionName) return;
+    this.sessionName = name;
+    if (this.socket && !this.socket.destroyed) {
+      this.socket.write(JSON.stringify({ type: 'session_info', name }) + '\n');
+    }
   }
 
   _connectOnce() {
@@ -97,7 +105,15 @@ export class BridgeIpcClient {
         sock.on('close', () => {
           this.socket = null;
           for (const entry of this.pending.values()) {
-            entry.reject(new Error('Bridge daemon connection closed'));
+            clearTimeout(entry.timer);
+            entry.reject(
+              new Error(
+                entry.tool
+                  ? `Brisktab's bridge stopped while running ${entry.tool}. The action may or may not have happened: ` +
+                      'check the page with read_page or screenshot before trying again. The bridge restarts by itself on the next call.'
+                  : "Brisktab's bridge stopped. It restarts by itself on the next call."
+              )
+            );
           }
           this.pending.clear();
         });
@@ -135,6 +151,7 @@ export class BridgeIpcClient {
       if ((msg.type === 'tool_result' || msg.type === 'status_result') && msg.id) {
         const entry = this.pending.get(msg.id);
         if (!entry) continue;
+        clearTimeout(entry.timer);
         this.pending.delete(msg.id);
         if (msg.type === 'status_result') {
           entry.resolve(msg.result);
@@ -151,7 +168,13 @@ export class BridgeIpcClient {
     await this.ensureConnected();
     const id = createId('rpc');
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      // The bridge times calls out itself; this only catches a bridge that stopped answering.
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`Brisktab's bridge didn't answer ${tool} within ${Math.round(timeoutMs / 1000) + 10} s. Try again; if it keeps happening, ask the user to run npx brisktab doctor.`));
+      }, timeoutMs + 10000);
+      timer.unref?.();
+      this.pending.set(id, { resolve, reject, timer, tool });
       this.socket.write(
         JSON.stringify({ type: 'tool_call', id, tool, args, timeoutMs }) + '\n'
       );
@@ -256,6 +279,7 @@ export class BrisktabMcpServer {
     }
 
     if (method === 'initialize') {
+      this.bridge.setClientName?.(appName(params?.clientInfo?.name));
       const requestedVersion = params?.protocolVersion || '2025-03-26';
       this._send({
         jsonrpc: '2.0',
@@ -290,10 +314,14 @@ export class BrisktabMcpServer {
 
     if (method === 'tools/call') {
       const toolName = params?.name;
-      const toolArgs = params?.arguments || {};
-      const valid = TOOL_SCHEMAS.some((t) => t.name === toolName);
-      if (!valid) {
-        this._sendError(id, -32602, `Unknown tool: ${toolName}`);
+      const schema = TOOL_SCHEMAS.find((t) => t.name === toolName);
+      if (!schema) {
+        this._sendError(id, -32602, `Unknown tool: ${toolName}. Brisktab's tools are: ${TOOL_SCHEMAS.map((t) => t.name).join(', ')}.`);
+        return;
+      }
+      const { args: toolArgs, error: argsError } = checkToolArgs(schema, params?.arguments);
+      if (argsError) {
+        this._send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: argsError }], isError: true } });
         return;
       }
 
@@ -320,6 +348,25 @@ export class BrisktabMcpServer {
 
     this._sendError(id, -32601, `Method not found: ${method}`);
   }
+}
+
+/** A readable name for the app an MCP client reports in initialize (clientInfo.name). */
+export function appName(clientName) {
+  const raw = String(clientName || '').trim();
+  if (!raw) return '';
+  const known = [
+    [/claude-code/i, 'Claude Code'],
+    [/^claude-ai$/i, 'Claude Desktop'],
+    [/antigravity/i, 'Antigravity'],
+    [/cursor/i, 'Cursor'],
+    [/windsurf/i, 'Windsurf'],
+    [/gemini/i, 'Gemini CLI'],
+    [/codex/i, 'Codex'],
+    [/visual studio code|vscode/i, 'VS Code'],
+  ];
+  const hit = known.find(([re]) => re.test(raw));
+  if (hit) return hit[1];
+  return raw.replace(/[-_]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()).slice(0, 40);
 }
 
 export function formatMcpToolContent(toolName, result) {

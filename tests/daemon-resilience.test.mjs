@@ -66,3 +66,106 @@ test('select_browser pins a session to one browser; others keep automatic routin
   await daemon.invokeExtensionTool({ sessionId: 's1', tool: 'list_browsers', args: {} });
   assert.equal(sent.length, before);
 });
+
+/** A WebSocket client that plays the extension: connects, then hands each tool_request to onRequest. */
+async function fakeWsExtension(wsPort, token, onRequest) {
+  const sock = net.createConnection(wsPort, '127.0.0.1');
+  await new Promise((r) => sock.once('connect', r));
+  sock.write(
+    `GET /?token=${token} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+      'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'
+  );
+  let handshake = false;
+  sock.on('data', (buf) => {
+    if (!handshake) {
+      handshake = true;
+      return;
+    }
+    // Server frames are unmasked; small text frames are enough here.
+    for (let i = 0; i < buf.length; ) {
+      let len = buf[i + 1] & 0x7f;
+      let off = i + 2;
+      if (len === 126) {
+        len = buf.readUInt16BE(i + 2);
+        off = i + 4;
+      }
+      const text = buf.subarray(off, off + len).toString('utf8');
+      i = off + len;
+      try {
+        const msg = JSON.parse(text);
+        if (msg.type === 'tool_request') onRequest(msg, sock);
+      } catch {
+        // not a JSON text frame
+      }
+    }
+  });
+  return sock;
+}
+
+test('a call in flight when Chrome disconnects fails at once with a clear reason, not a timeout', async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-drop-'));
+  const token = 'drop-token';
+  const daemon = new BridgeDaemon({ ipcPath: path.join(tmp, 'b.sock'), wsPort: 0, token, requestTimeoutMs: 20000 });
+  const { wsPort } = await daemon.start();
+  try {
+    // The extension takes the request, then goes away without answering (Chrome quit).
+    await fakeWsExtension(wsPort, token, (_msg, sock) => sock.destroy());
+    while (daemon.extensions.size === 0) await new Promise((r) => setTimeout(r, 10));
+
+    const started = Date.now();
+    await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'click', args: {} }), (err) => {
+      assert.match(err.message, /Chrome disconnected while running click/);
+      assert.match(err.message, /may or may not have happened/);
+      return true;
+    });
+    assert.ok(Date.now() - started < 2000, `failed after ${Date.now() - started} ms, not at the timeout`);
+  } finally {
+    await daemon.stop();
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test('with no extension connected, the error tells the agent what the user should check', async () => {
+  const daemon = new BridgeDaemon({ ipcPath: '/unused', token: 't', config: {}, queueWaitMs: 50 });
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), (err) => {
+    assert.match(err.message, /Brisktab extension isn't connected/);
+    assert.match(err.message, /chromewebstore\.google\.com\/detail\/brisktab/);
+    assert.match(err.message, /npx brisktab doctor/);
+    return true;
+  });
+
+  // After an extension was connected and left, say that instead.
+  daemon.extensions.set('ext_a', { id: 'ext_a', transport: 'native', meta: {}, send: () => true });
+  daemon._onExtensionGone('ext_a');
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), /Chrome disconnected from Brisktab \d+ s ago/);
+});
+
+test('requests too big for one native message go in parts; an extension that cannot join them gets a clear error', async () => {
+  const daemon = new BridgeDaemon({ ipcPath: '/unused', token: 't', config: {} });
+  const big = { files: [{ name: 'a.bin', base64: 'A'.repeat(3 * 1024 * 1024) }], note: 'naïve "quotes" \\ ✓' };
+  const frames = [];
+  daemon.extensions.set('ext_n', {
+    id: 'ext_n',
+    transport: 'native',
+    lastPongAt: 1,
+    meta: { features: ['chunks'] },
+    send: (msg) => {
+      frames.push(msg);
+      assert.ok(Buffer.byteLength(JSON.stringify(msg)) < 1024 * 1024, 'every part fits in one native message');
+      if (msg.type === 'chunk' && msg.index === msg.total - 1) {
+        const whole = JSON.parse(frames.map((f) => f.data).join(''));
+        queueMicrotask(() =>
+          daemon._handleExtensionMessage('ext_n', { type: 'tool_response', id: whole.id, ok: true, result: { size: whole.args.files[0].base64.length, note: whole.args.note } })
+        );
+      }
+      return true;
+    },
+  });
+  const res = await daemon.invokeExtensionTool({ sessionId: 's', tool: 'upload_file', args: big });
+  assert.equal(res.size, 3 * 1024 * 1024);
+  assert.equal(res.note, big.note, 'text survives being split');
+  assert.ok(frames.length > 20 && frames.every((f) => f.type === 'chunk'));
+
+  daemon.extensions.get('ext_n').meta = { version: '1.4.0' };
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's', tool: 'upload_file', args: big }), /too big to pass to this version of the Brisktab extension/);
+});

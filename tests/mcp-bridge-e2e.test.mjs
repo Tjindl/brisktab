@@ -147,3 +147,69 @@ test('End-to-End: MCP Stdio <-> BridgeDaemon IPC <-> Authenticated Extension Web
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('the app name from initialize reaches Chrome, and bad arguments never leave the MCP server', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-appname-'));
+  const ipcPath = path.join(tmpDir, 'bridge.sock');
+  const token = 'appname-token';
+  const daemon = new BridgeDaemon({ ipcPath, wsHost: '127.0.0.1', wsPort: 0, token, queueWaitMs: 3000 });
+  const info = await daemon.start();
+  let ws;
+  let bridgeClient;
+  try {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    bridgeClient = new BridgeIpcClient({ ipcPath, autoStartDaemon: false });
+    const mcp = new BrisktabMcpServer({ stdin, stdout, bridgeClient });
+    mcp.start();
+    const rpc = createRpcClient(mcp, stdin, stdout);
+
+    const requests = [];
+    const updates = [];
+    ws = new WebSocket(`ws://127.0.0.1:${info.wsPort}/?token=${token}`);
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'sessions_update') updates.push(msg);
+      if (msg.type === 'tool_request') {
+        requests.push(msg);
+        ws.send(JSON.stringify({ type: 'tool_response', id: msg.id, ok: true, result: { tabs: [] } }));
+      }
+    };
+    await new Promise((r) => (ws.onopen = r));
+
+    await rpc('initialize', { protocolVersion: '2025-03-26', clientInfo: { name: 'claude-code', version: '2.1.0' } });
+    const ok = await rpc('tools/call', { name: 'tabs_list', arguments: {} });
+    assert.equal(ok.result.isError, false);
+    assert.equal(requests.at(-1).sessionName, 'Claude Code');
+    assert.ok(updates.some((u) => u.sessions?.some((s) => s.name === 'Claude Code')), 'the extension learns which app is connected');
+
+    const bad = await rpc('tools/call', { name: 'navigate', arguments: { link: 'https://example.com' } });
+    assert.equal(bad.result.isError, true);
+    assert.match(bad.result.content[0].text, /navigate wasn't run: link isn't an argument here .*; url is required/);
+    assert.equal(requests.length, 1, 'the bad call never reached Chrome');
+  } finally {
+    ws?.close();
+    await bridgeClient?.close();
+    await daemon.stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test('a bridge that cannot start says why instead of a socket error', async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-nostart-'));
+  const prevHome = process.env.BRISKTAB_HOME;
+  process.env.BRISKTAB_HOME = tmpDir;
+  try {
+    const client = new BridgeIpcClient({ ipcPath: path.join(tmpDir, 'none.sock') });
+    // Stand-in for the real start: the bridge fails and logs why, as bridge-daemon.mjs does.
+    client._spawnDaemon = () =>
+      fs.appendFileSync(path.join(tmpDir, 'bridge.log'), '[brisktab-bridge] failed to start: port 19229 is already in use by another program\n');
+    const started = Date.now();
+    await assert.rejects(client.callTool('tabs_list'), /Brisktab's bridge won't start: port 19229 is already in use/);
+    assert.ok(Date.now() - started < 2000, 'stops waiting once the reason is known');
+  } finally {
+    if (prevHome === undefined) delete process.env.BRISKTAB_HOME;
+    else process.env.BRISKTAB_HOME = prevHome;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
