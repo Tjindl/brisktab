@@ -22,6 +22,8 @@ function getIdentity() {
       browserVersion: brand?.version || '',
       platform: uaData?.platform || '',
       extensionId: chrome.runtime.id,
+      // What this extension understands beyond the base protocol; 'chunks': big requests in parts.
+      features: ['chunks'],
       version: chrome.runtime.getManifest().version,
       userAgent: navigator.userAgent,
     };
@@ -48,12 +50,16 @@ export class BridgeClient {
       connected: false,
       transport: 'disconnected', // 'websocket' | 'native' | 'disconnected'
       sessions: 0,
+      apps: [], // names of the AI apps connected now, where they reported one
       lastPingMs: null,
       lastError: '',
+      // Why the native host can't reach the bridge (files removed, bridge won't start), from the host itself.
+      hostError: '',
       connectedAt: null,
     };
 
     this._pingSentAt = 0;
+    this._chunks = new Map(); // request id -> parts, for requests too big for one native message
     this._reconnectAttempts = 0;
     this._reconnectTimer = null;
   }
@@ -181,6 +187,8 @@ export class BridgeClient {
         connected: false,
         transport: 'disconnected',
         lastError: reason,
+        sessions: 0,
+        apps: [],
       });
 
       // Fallback to native messaging if available
@@ -199,12 +207,22 @@ export class BridgeClient {
       this.nativePort = port;
 
       port.onMessage.addListener((msg) => {
+        if (msg?.type === 'host_error') {
+          this._updateState(msg.message ? { hostError: msg.message, connected: false, transport: 'disconnected' } : { hostError: '' });
+          return;
+        }
+        if (msg?.type === 'native_bridge_lost') {
+          // The host is still here and reconnects by itself; until then nothing can run.
+          this._updateState({ connected: false, transport: 'disconnected', lastError: 'Reconnecting to the Brisktab bridge', sessions: 0, apps: [] });
+          return;
+        }
         if (msg?.type === 'native_connected') {
           this._reconnectAttempts = 0;
           this._updateState({
             connected: true,
             transport: 'native',
             lastError: '',
+            hostError: '',
             connectedAt: Date.now(),
           });
           getIdentity().then((meta) => {
@@ -226,6 +244,8 @@ export class BridgeClient {
           connected: false,
           transport: 'disconnected',
           lastError: err,
+          sessions: 0,
+          apps: [],
         });
         this._scheduleReconnect();
       });
@@ -243,6 +263,22 @@ export class BridgeClient {
   async _handleIncoming(msg) {
     if (!msg) return;
 
+    if (msg.type === 'chunk') {
+      const parts = this._chunks.get(msg.id) || [];
+      parts[msg.index] = msg.data;
+      this._chunks.set(msg.id, parts);
+      if (parts.filter((p) => p !== undefined).length < msg.total) return;
+      this._chunks.delete(msg.id);
+      let whole;
+      try {
+        whole = JSON.parse(parts.join(''));
+      } catch (err) {
+        this._send({ type: 'tool_response', id: msg.id, ok: false, error: `A large request arrived damaged (${err.message}). Try again.` });
+        return;
+      }
+      return this._handleIncoming(whole);
+    }
+
     if (msg.type === 'pong') {
       if (this._pingSentAt > 0) {
         this._updateState({ lastPingMs: Math.max(1, Date.now() - this._pingSentAt) });
@@ -256,7 +292,8 @@ export class BridgeClient {
     }
 
     if (msg.type === 'sessions_update') {
-      this._updateState({ sessions: msg.count || 0 });
+      const apps = Array.isArray(msg.sessions) ? msg.sessions.map((s) => s?.name).filter(Boolean) : [];
+      this._updateState({ sessions: msg.count || 0, apps });
       return;
     }
 
@@ -297,6 +334,7 @@ export class BridgeClient {
   }
 
   _closeAll() {
+    this._chunks.clear();
     if (this.ws) {
       try {
         this.ws.close(1000, 'reconnecting');

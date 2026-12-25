@@ -1,5 +1,5 @@
 import { DEFAULT_SETTINGS, PERMISSION_MODES, SETTINGS_VERSION } from '../shared/constants.js';
-import { evaluatePermission, extractHostname, OPTIONAL_PERMISSION_FOR, TABLESS_TOOLS } from '../shared/permissions.js';
+import { appAccessError, evaluatePermission, extractHostname, OPTIONAL_PERMISSION_FOR, TABLESS_TOOLS } from '../shared/permissions.js';
 import { BridgeClient } from './bridge-client.js';
 import { CdpManager } from './cdp-manager.js';
 import { ToolExecutor } from './tool-executor.js';
@@ -42,11 +42,19 @@ function captureGifFrameAfter(tool, tabId, result) {
 
 const bridge = new BridgeClient({
   onToolRequest: handleToolRequest,
-  onStateChange: () => {
+  onStateChange: (state) => {
+    rememberApps(state.apps);
     updateBadge();
     broadcastUiState();
   },
 });
+
+/** Keep every app that connects in the side panel's list, so it can be turned off even while it's away. */
+function rememberApps(names = []) {
+  const known = settings.knownApps || [];
+  const fresh = names.filter((n) => !known.includes(n));
+  if (fresh.length) saveSettings({ knownApps: [...known, ...fresh] }).catch(() => {});
+}
 
 async function loadSettings() {
   const stored = await chrome.storage.local.get('agSettings');
@@ -230,7 +238,8 @@ function requestLiveApproval({ tool, domain, url, args, reason, grant = null, al
         new Error(
           grant || alwaysAsk
             ? `The user didn't respond to the request to ${describeForNotification({ tool, args }).toLowerCase()}. Ask them in chat, then retry.`
-            : `Approval required in Chrome Side Panel (current mode: ${settings.permissionMode}). Open the Brisktab popup/side panel to switch to Autopilot or approve "${tool}" on ${domain || 'page'}.`
+            : `The user didn't approve this within ${APPROVAL_WAIT_MS / 1000} s: ${describeForNotification({ tool, args }).toLowerCase()}${domain ? ` on ${domain}` : ''}. ` +
+              "Brisktab's settings ask first for this. Ask the user to approve it in the Brisktab side panel, then try again."
         )
       );
     }, grant ? GRANT_WAIT_MS : APPROVAL_WAIT_MS);
@@ -271,7 +280,11 @@ async function resolveApproval(id, decision) {
   } else if (decision === 'allow') {
     item.resolve(true);
   } else {
-    item.reject(new Error(`User denied "${item.tool}" on ${item.domain || 'page'}.`));
+    item.reject(
+      new Error(
+        `The user denied this: ${describeForNotification(item).toLowerCase()}${item.domain ? ` on ${item.domain}` : ''}. Don't retry it; ask the user what they'd like instead.`
+      )
+    );
   }
 
   updateBadge();
@@ -279,7 +292,7 @@ async function resolveApproval(id, decision) {
   return true;
 }
 
-async function handleToolRequest({ sessionId, tool, args }) {
+async function handleToolRequest({ sessionId, sessionName = '', tool, args }) {
   if (tool === '__get_settings_summary__') {
     return {
       permissionMode: settings.permissionMode,
@@ -292,6 +305,12 @@ async function handleToolRequest({ sessionId, tool, args }) {
     return { reloading: true };
   }
   const started = Date.now();
+  const appBlocked = appAccessError(sessionName, settings);
+  if (appBlocked) {
+    recorder.record({ tool, summary: summarizeArgs(tool, args), args, ok: false, error: appBlocked, durationMs: 0 });
+    broadcastUiState();
+    throw new Error(appBlocked);
+  }
   let targetUrl = '';
   let tabId = args?.tab_id ?? null;
 

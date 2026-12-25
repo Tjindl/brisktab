@@ -244,6 +244,7 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
     extId,
     extPage,
     call: (tool, args = {}) => mcp.runTool(tool, args),
+    client,
     tmp,
     downloadDir,
     /** Run code in an extension page (chrome.* available) and return its value. */

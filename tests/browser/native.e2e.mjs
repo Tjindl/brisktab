@@ -9,6 +9,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import net from 'node:net';
+import http from 'node:http';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -131,6 +132,25 @@ test('a store-style install connects through native messaging, with no token and
     const mcp = new BrisktabMcpServer({ bridgeClient: client });
     const tabs = await mcp.runTool('tabs_list', {});
     assert.ok(JSON.stringify(tabs).includes('about:blank'), JSON.stringify(tabs));
+
+    // Chrome caps a message from a native host at 1 MB, so a big upload must still arrive whole.
+    const page = http.createServer((_req, res) => res.end('<!doctype html><input type="file" id="f">')).listen(0, '127.0.0.1');
+    await new Promise((r) => page.once('listening', r));
+    try {
+      const big = path.join(tmp, 'big.bin');
+      fs.writeFileSync(big, Buffer.alloc(2 * 1024 * 1024, 7));
+      await mcp.runTool('navigate', { url: `http://127.0.0.1:${page.address().port}/` });
+      const up = await mcp.runTool('upload_file', { paths: [big], selector: '#f' });
+      assert.ok(up, 'upload returned');
+      const size = await mcp.runTool('execute_js', { code: "return document.getElementById('f').files[0]?.size" });
+      assert.equal(JSON.stringify(size).includes(String(2 * 1024 * 1024)), true, JSON.stringify(size));
+    } finally {
+      page.close();
+    }
+
+    // A page that can't load is an error that says why, not a success with Chrome's error page.
+    const closed = await freePort();
+    await assert.rejects(mcp.runTool('navigate', { url: `http://127.0.0.1:${closed}/` }), /Couldn't load .*ERR_CONNECTION_REFUSED/);
     cdp.close();
   } finally {
     await client?.close().catch(() => {});

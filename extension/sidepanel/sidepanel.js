@@ -1,4 +1,4 @@
-import { describeAction, formatAgo, formatDuration, escapeHtml, hostOf } from '../ui/describe.js';
+import { describeAction, formatAgo, formatDuration, escapeHtml, hostOf, connectionLabel } from '../ui/describe.js';
 
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -38,21 +38,9 @@ async function tabInfo(tabId) {
 // ---------------------------------------------------------------- header + now
 
 function renderStatus({ bridge, settings }) {
-  const el = $('status');
-  if (settings.paused) {
-    el.dataset.state = 'paused';
-    $('statusText').textContent = 'Paused';
-  } else if (bridge.connected && bridge.sessions > 0) {
-    el.dataset.state = 'live';
-    $('statusText').textContent =
-      bridge.sessions === 1 ? 'Connected to your agent' : `Connected to ${bridge.sessions} agent sessions`;
-  } else if (bridge.connected) {
-    el.dataset.state = 'waiting';
-    $('statusText').textContent = 'Bridge running, no agent session open';
-  } else {
-    el.dataset.state = 'offline';
-    $('statusText').textContent = 'Not connected';
-  }
+  const { state: s, text } = connectionLabel({ bridge, settings });
+  $('status').dataset.state = s;
+  $('statusText').textContent = text;
 }
 
 async function renderNow({ bridge, settings, current, recorder, gif }) {
@@ -81,7 +69,9 @@ async function renderNow({ bridge, settings, current, recorder, gif }) {
     $('nowLine').textContent = 'Not connected to your agent';
     // Without a token the extension waits for native messaging, so Chrome's "host not
     // found" error only means setup hasn't run yet.
-    $('nowWhen').textContent = !settings.token
+    $('nowWhen').textContent = bridge.hostError
+      ? bridge.hostError
+      : !settings.token
       ? 'Run npx brisktab setup in a terminal. Brisktab connects by itself.'
       : bridge.lastError
         ? `${bridge.lastError}. Check the bridge token in settings.`
@@ -218,7 +208,25 @@ function renderSites(id, list, key) {
     .join('');
 }
 
+function renderApps({ settings, bridge }) {
+  const known = settings.knownApps || [];
+  const blocked = new Set(settings.blockedApps || []);
+  const live = new Set(bridge.connected ? bridge.apps || [] : []);
+  $('appsEmpty').classList.toggle('hidden', known.length > 0);
+  $('appsList').innerHTML = known
+    .map((name) => {
+      const off = blocked.has(name);
+      const hint = off ? "Turned off: it can't use Chrome" : live.has(name) ? 'Connected now' : 'Not connected now';
+      return `<label class="switch">
+        <span>${escapeHtml(name)}<span class="hint">${hint}</span></span>
+        <input type="checkbox" data-app="${escapeHtml(name)}" ${off ? '' : 'checked'} />
+      </label>`;
+    })
+    .join('');
+}
+
 function renderSettings({ settings, bridge, attachedCdpTabs }) {
+  renderApps({ settings, bridge });
   for (const r of document.querySelectorAll('input[name="mode"]')) {
     r.checked = r.value === (settings.permissionMode || 'autopilot');
   }
@@ -232,8 +240,9 @@ function renderSettings({ settings, bridge, attachedCdpTabs }) {
   if (document.activeElement !== $('bridgeToken')) $('bridgeToken').value = settings.token || '';
 
   const err = $('bridgeErr');
-  err.classList.toggle('hidden', bridge.connected || !bridge.lastError);
-  err.textContent = bridge.lastError || '';
+  const problem = bridge.hostError || bridge.lastError || '';
+  err.classList.toggle('hidden', bridge.connected || !problem);
+  err.textContent = problem;
 
   const n = attachedCdpTabs?.length || 0;
   $('cdpStatus').textContent =
@@ -348,6 +357,14 @@ $('chkHighlights').addEventListener('change', (e) => update({ showActionHighligh
 $('chkBanner').addEventListener('change', (e) => update({ showActiveBanner: e.target.checked }));
 $('chkAutoGroup').addEventListener('change', (e) => update({ autoGroupTabs: e.target.checked }));
 $('chkNative').addEventListener('change', (e) => update({ preferNative: e.target.checked }));
+$('appsList').addEventListener('change', (e) => {
+  const name = e.target.dataset.app;
+  if (!name || !state) return;
+  const blocked = new Set(state.settings.blockedApps || []);
+  e.target.checked ? blocked.delete(name) : blocked.add(name);
+  update({ blockedApps: [...blocked] });
+  toast(e.target.checked ? `${name} can use Chrome again` : `${name} can't use Chrome now`);
+});
 
 for (const form of document.querySelectorAll('form.add')) {
   form.addEventListener('submit', (e) => {

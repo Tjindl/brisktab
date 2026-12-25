@@ -17,3 +17,15 @@ test('describeAction phrases actions in plain language for the side panel', () =
   assert.equal(formatDuration(56), '56 ms');
   assert.equal(formatDuration(1520), '1.5 s');
 });
+
+test('the status line names the connected apps, and says when they are turned off', async () => {
+  const { connectionLabel } = await import('../extension/ui/describe.js');
+  const bridge = (patch) => ({ connected: true, sessions: 0, apps: [], ...patch });
+  assert.deepEqual(connectionLabel({ bridge: bridge({ connected: false }), settings: {} }), { state: 'offline', text: 'Not connected' });
+  assert.equal(connectionLabel({ bridge: bridge(), settings: {} }).text, 'Ready, no AI app connected');
+  assert.equal(connectionLabel({ bridge: bridge({ sessions: 2, apps: ['Claude Code', 'Cursor'] }), settings: {} }).text, 'Connected to Claude Code and Cursor');
+  assert.equal(connectionLabel({ bridge: bridge({ sessions: 1 }), settings: {} }).text, 'Connected to your AI app', 'an older server sends no name');
+  const off = connectionLabel({ bridge: bridge({ sessions: 1, apps: ['Cursor'] }), settings: { blockedApps: ['Cursor'] } });
+  assert.deepEqual(off, { state: 'waiting', text: 'Cursor connected, turned off' });
+  assert.equal(connectionLabel({ bridge: bridge({ sessions: 1 }), settings: { paused: true } }).text, 'Paused');
+});

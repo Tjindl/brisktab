@@ -20,6 +20,9 @@ export const DEFAULT_SETTINGS = {
   autoGroupTabs: true,
   trustedDomains: ['localhost', '127.0.0.1', '*.localhost'],
   blockedDomains: ['chrome://*', 'chrome-extension://*', 'about:config'],
+  // AI apps (by the name each reports) that have connected, and the ones the user turned off.
+  knownApps: [],
+  blockedApps: [],
 };
 
 export const VIEWPORT_PRESETS = {

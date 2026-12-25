@@ -103,3 +103,12 @@ test('bookmarks and downloads are reads that the current tab\'s blocklist does n
     assert.equal(v.allow, true, tool);
   }
 });
+
+test('an app the user turned off gets a message telling the agent to stop and tell the user', async () => {
+  const { appAccessError } = await import('../extension/shared/permissions.js');
+  assert.equal(appAccessError('Claude Code', { blockedApps: [] }), '');
+  assert.equal(appAccessError('', { blockedApps: [''] }), '', 'an unnamed app is never matched');
+  const msg = appAccessError('Cursor', { blockedApps: ['Cursor'] });
+  assert.match(msg, /turned off Brisktab for Cursor/);
+  assert.match(msg, /Don't retry: tell the user/);
+});

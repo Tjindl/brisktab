@@ -93,6 +93,14 @@
         </section>
 
         <section>
+          <h2>AI apps</h2>
+          <p class="muted">Apps that have used Brisktab on this computer. Turn one off and it can't use Chrome until you turn it back on.</p>
+          <div id="appsList"></div>
+          <p class="muted hidden" id="appsEmpty">None yet. An app is listed here the first time it connects.</p>
+          <p class="muted">Apps report their own names, so this keeps your apps apart; it doesn't lock out other programs on your computer. To remove an app completely, run <code>npx brisktab agents</code>.</p>
+        </section>
+
+        <section>
           <h2>Trusted sites</h2>
           <p class="muted">Never asks here. Use <code>*.example.com</code> to include subdomains.</p>
           <ul class="sites" id="trustedList"></ul>

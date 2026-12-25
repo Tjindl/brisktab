@@ -156,3 +156,22 @@ export function escapeHtml(s) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
 }
+
+/** The status line for the popup and side panel: which apps are connected, by name when known. */
+export function connectionLabel({ bridge, settings }) {
+  if (settings?.paused) return { state: 'paused', text: 'Paused' };
+  if (!bridge?.connected) return { state: 'offline', text: 'Not connected' };
+  const n = bridge.sessions || 0;
+  if (n === 0) return { state: 'waiting', text: 'Ready, no AI app connected' };
+  const names = [...new Set(bridge.apps || [])];
+  const blocked = new Set(settings?.blockedApps || []);
+  const on = names.filter((name) => !blocked.has(name));
+  if (names.length && on.length === 0) return { state: 'waiting', text: `${listNames(names)} connected, turned off` };
+  if (on.length && on.length >= n) return { state: 'live', text: `Connected to ${listNames(on)}` };
+  return { state: 'live', text: n === 1 ? 'Connected to your AI app' : `Connected to ${n} AI app sessions` };
+}
+
+export function listNames(names) {
+  if (names.length <= 1) return names.join('');
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+}

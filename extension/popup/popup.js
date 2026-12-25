@@ -1,4 +1,4 @@
-import { describeAction, formatAgo, formatDuration } from '../ui/describe.js';
+import { describeAction, formatAgo, formatDuration, connectionLabel } from '../ui/describe.js';
 
 const $ = (id) => document.getElementById(id);
 let state = null;
@@ -15,28 +15,20 @@ function render(next) {
   const { bridge, settings, recorder, current } = state;
   const connected = bridge.connected;
 
-  const status = $('status');
-  if (settings.paused) {
-    status.dataset.state = 'paused';
-    $('statusText').textContent = 'Paused';
-  } else if (connected && bridge.sessions > 0) {
-    status.dataset.state = 'live';
-    $('statusText').textContent = 'Connected to your agent';
-  } else if (connected) {
-    status.dataset.state = 'waiting';
-    $('statusText').textContent = 'Bridge running, no agent session open';
-  } else {
-    status.dataset.state = 'offline';
-    $('statusText').textContent = 'Not connected';
-  }
+  const label = connectionLabel({ bridge, settings });
+  $('status').dataset.state = label.state;
+  $('statusText').textContent = label.text;
 
   // Setup takes over the popup until there is a connection: that's the only thing to do.
   $('setup').classList.toggle('hidden', connected);
   $('now').classList.toggle('hidden', !connected);
   $('modesSection').classList.toggle('hidden', !connected);
+  // Without a token, Chrome's own "host not found" only means setup hasn't run, which the steps
+  // already say; a message from the host (bridge removed, won't start) is always worth showing.
   const err = $('err');
-  err.classList.toggle('hidden', connected || !bridge.lastError || !settings.token);
-  err.textContent = bridge.lastError ? `${bridge.lastError}.` : '';
+  const problem = bridge.hostError || (settings.token ? bridge.lastError : '');
+  err.classList.toggle('hidden', connected || !problem);
+  err.textContent = problem ? `${problem.replace(/\.$/, '')}.` : '';
   if (document.activeElement !== $('bridgeToken')) $('bridgeToken').value = settings.token || '';
   if (document.activeElement !== $('wsPort')) $('wsPort').value = settings.wsPort || 19229;
 

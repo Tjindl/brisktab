@@ -35,6 +35,38 @@ function pickTarget(a, withPoint = false) {
   return t;
 }
 
+// What Chrome's network errors mean for the person, so the agent can tell them or fix the address.
+const NET_ERROR_HINTS = [
+  [/NAME_NOT_RESOLVED|NAME_RESOLUTION_FAILED/, "the address doesn't exist, or there's no internet connection"],
+  [/INTERNET_DISCONNECTED|NETWORK_CHANGED/, "there's no internet connection"],
+  [/CONNECTION_REFUSED/, 'nothing is answering at that address (if it is a local server, is it running?)'],
+  [/CONNECTION_TIMED_OUT|TIMED_OUT/, "the site didn't respond"],
+  [/CONNECTION_(RESET|CLOSED)|EMPTY_RESPONSE/, 'the site closed the connection'],
+  [/CERT_|SSL_/, "the site's security certificate isn't valid"],
+  [/BLOCKED_BY_CLIENT/, 'another extension, such as an ad blocker, blocked it'],
+  [/BLOCKED_BY_ADMINISTRATOR|BLOCKED_BY_POLICY/, 'a browser policy blocks this site'],
+  [/FILE_NOT_FOUND/, "the file doesn't exist"],
+  [/UNSAFE_PORT/, 'Chrome refuses to open that port'],
+  [/TOO_MANY_REDIRECTS/, 'the site redirects in a loop'],
+];
+
+/** What went wrong with a page load, as { error } (it failed) or { note } (worth knowing). */
+export function navigationProblem(nav, target, timeoutMs) {
+  const where = String(target || 'the page');
+  if (nav?.outcome === 'closed') return { error: `The tab was closed while ${where} was loading.` };
+  if (nav?.outcome === 'error') {
+    if (/ERR_ABORTED/.test(nav.error)) {
+      return { note: 'The navigation stopped before a new page loaded: the address may have started a download, or the page sent the tab elsewhere. Check the tab before going on.' };
+    }
+    const hint = NET_ERROR_HINTS.find(([re]) => re.test(nav.error))?.[1];
+    return { error: `Couldn't load ${where}: ${nav.error}${hint ? ` (${hint})` : ''}. The tab is showing Chrome's error page.` };
+  }
+  if (nav?.outcome === 'timeout') {
+    return { note: `The page was still loading after ${Math.round(timeoutMs / 1000)} s. It may be usable anyway: check with read_page or wait_for.` };
+  }
+  return {};
+}
+
 export function normalizeUrl(input) {
   const t = String(input || '').trim();
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^(about|data|javascript|mailto|blob|view-source):/i.test(t)) return t;
@@ -143,7 +175,19 @@ export class ToolExecutor {
       Promise.race([
         promise,
         new Promise((_, reject) =>
-          setTimeout(() => reject(new Error(`DOM call "${method}" timed out (${timeoutMs}ms)`)), timeoutMs)
+          setTimeout(
+            () =>
+              reject(
+                Object.assign(
+                  new Error(
+                    `The page didn't respond within ${Math.round(timeoutMs / 1000)} s: it may be frozen, very busy, or showing a dialog such as an alert. ` +
+                      'Take a screenshot to see it, or ask the user to check the tab.'
+                  ),
+                  { btTimeout: true }
+                )
+              ),
+            timeoutMs
+          )
         ),
       ]);
 
@@ -199,8 +243,10 @@ export class ToolExecutor {
       let fast;
       try {
         [fast] = await run();
-      } catch {
-        // fall through to full inject
+      } catch (err) {
+        // A page that didn't answer won't answer a second injection either: report it now.
+        if (err?.btTimeout) throw err;
+        // Otherwise (the document was replaced), fall through to a full inject.
       }
       if (fast?.result?.__btOk || fast?.result?.__btHidden) return finish(fast.result);
       if (fast?.result?.__btError) throw new Error(fast.result.__btError);
@@ -265,6 +311,7 @@ export class ToolExecutor {
     // alreadyStarted: events may have fired before we subscribed, so rely on status polling too.
     let committed = alreadyStarted;
     let domReady = false;
+    let navError = ''; // Chrome's net error code, e.g. net::ERR_NAME_NOT_RESOLVED
     let finish;
     const done = new Promise((r) => (finish = r));
     const mine = (d) => d.frameId === 0 && targetId !== null && d.tabId === targetId;
@@ -273,9 +320,10 @@ export class ToolExecutor {
       if (d.frameId !== 0) return;
       if (targetId === null) return seen.push([kind, d]);
       if (!mine(d)) return;
-      handle(kind);
+      handle(kind, d);
     };
-    const handle = (kind) => {
+    const handle = (kind, d) => {
+      if (kind === 'error') navError = d?.error || 'net::ERR_FAILED';
       if (kind === 'committed') {
         committed = true;
         this.injectMonitorEarly(targetId);
@@ -314,7 +362,7 @@ export class ToolExecutor {
       const ret = await trigger();
       if (targetId === null) {
         targetId = ret;
-        for (const [kind, d] of seen.splice(0)) if (mine(d)) handle(kind);
+        for (const [kind, d] of seen.splice(0)) if (mine(d)) handle(kind, d);
       }
       outcome = waitUntil === 'none' ? 'none' : await done;
     } finally {
@@ -330,7 +378,7 @@ export class ToolExecutor {
       const armed = await this.callDom(targetId, 'armSettle', LOAD_SETTLE, { timeoutMs: 3000 }).catch(() => null);
       if (armed) this.pendingSettle.add(targetId);
     }
-    return { outcome, domReady, tabId: targetId };
+    return { outcome, domReady, tabId: targetId, error: navError };
   }
 
   /**
@@ -536,9 +584,10 @@ export class ToolExecutor {
           tab = await chrome.tabs.create({ url, active: args.active !== false });
           return tab.id;
         };
+        let problem = {};
         if (waitLoad) {
           // Group the tab while it loads instead of after.
-          await this.waitForNavigation(
+          const nav = await this.waitForNavigation(
             null,
             async () => {
               const id = await create();
@@ -547,6 +596,8 @@ export class ToolExecutor {
             },
             { waitUntil: 'settle', timeoutMs: 15000 }
           );
+          // The tab exists either way, so a page that didn't load is reported, not thrown.
+          problem = navigationProblem(nav, args.url, 15000);
         } else {
           await create();
         }
@@ -558,6 +609,8 @@ export class ToolExecutor {
           groupId,
           title: updated.title || '',
           url: updated.url || url,
+          ...(problem.error ? { loadError: problem.error } : {}),
+          ...(problem.note ? { note: problem.note } : {}),
         };
       }
 
@@ -593,19 +646,23 @@ export class ToolExecutor {
         // The old document's injected scripts die with it.
         this.injectedTabs.delete(tab.id);
         this.monitoredTabs.delete(tab.id);
-        await this.waitForNavigation(tab.id, trigger, {
+        const timeoutMs = args.timeout_ms || 15000;
+        const nav = await this.waitForNavigation(tab.id, trigger, {
           waitUntil: args.wait_until || 'settle',
-          timeoutMs: args.timeout_ms || 15000,
+          timeoutMs,
         });
 
         // Clear cached snapshot on navigation so next read returns fresh state
         this.snapshotCache.delete(tab.id);
+        const problem = navigationProblem(nav, target, timeoutMs);
+        if (problem.error) throw new Error(problem.error);
         const updated = await chrome.tabs.get(tab.id);
         return {
           tabId: updated.id,
           url: updated.url || '',
           title: updated.title || '',
           status: updated.status || '',
+          ...(problem.note ? { note: problem.note } : {}),
         };
       }
 

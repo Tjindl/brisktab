@@ -96,6 +96,19 @@ export function isRestrictedChromeUrl(url) {
 }
 
 /**
+ * The user can turn Brisktab off for one AI app in the side panel. Apps report their own names
+ * (MCP clientInfo), so this separates the user's apps; it isn't a lock against other programs.
+ * Returns the message for the agent, or '' if the app may act.
+ */
+export function appAccessError(appName, settings) {
+  if (!appName || !(settings?.blockedApps || []).includes(appName)) return '';
+  return (
+    `The user turned off Brisktab for ${appName}, so ${appName} can't use Chrome. Don't retry: tell the user. ` +
+    'They can turn it back on in the Brisktab side panel, under Settings, AI apps.'
+  );
+}
+
+/**
  * Evaluate whether an agent tool call is permitted, blocked, or requires live user approval.
  * Default mode is AUTOPILOT so the agent can browse, click, type, and interact seamlessly
  * without interrupting the user with permission popups.
@@ -105,7 +118,9 @@ export function evaluatePermission({ tool, url = '', settings }) {
     return {
       allow: false,
       needsApproval: false,
-      reason: 'Brisktab is paused by the user (Kill Switch active).',
+      reason:
+        "The user paused Brisktab, so nothing can be done in Chrome right now. Don't retry: tell the user, and continue " +
+        'once they resume it (the Resume button in the Brisktab side panel, or Alt+Shift+P).',
       domain: extractHostname(url),
     };
   }
@@ -131,7 +146,7 @@ export function evaluatePermission({ tool, url = '', settings }) {
       return {
         allow: false,
         needsApproval: false,
-        reason: `Domain "${domain || url}" is blocked by rule "${pattern}".`,
+        reason: `The user blocked ${domain || url} in Brisktab (rule "${pattern}"), so Brisktab can't read or act on this page. Don't try to reach it another way: tell the user if you need it.`,
         domain,
       };
     }
