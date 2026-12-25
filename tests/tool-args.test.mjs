@@ -48,3 +48,14 @@ test('every tool schema accepts a call built from its own required arguments', (
     assert.equal(checkToolArgs(t, args).error, '', t.name);
   }
 });
+
+test("a list with the wrong number of items says how many it needs, before Chrome sees it", () => {
+  for (const region of [-1, [1, 2], [0, 0, 100, 100, 5]]) {
+    const r = checkToolArgs(tool('screenshot'), { region });
+    assert.match(r.error, /^screenshot wasn't run: region must have 4 items \(got \d\)/, JSON.stringify(region));
+  }
+  assert.equal(checkToolArgs(tool('screenshot'), { region: [0, 0, 100, 100] }).error, '');
+  const steps = Array.from({ length: 26 }, () => ({ action: 'wait', ms: 1 }));
+  assert.match(checkToolArgs(tool('batch_actions'), { actions: steps }).error, /actions can have at most 25 items \(got 26\)/);
+  assert.equal(checkToolArgs(tool('batch_actions'), { actions: steps.slice(0, 25) }).error, '');
+});

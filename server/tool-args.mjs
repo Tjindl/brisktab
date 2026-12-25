@@ -60,6 +60,19 @@ function coerce(schema, value, where, problems) {
       if (parsed.ok) v = parsed.value;
     }
     if (!Array.isArray(v)) v = [v];
+    const { minItems: min, maxItems: max } = schema;
+    if (min !== undefined && min === max && v.length !== min) {
+      problems.push(`${where} must have ${min} items (got ${v.length})`);
+      return value;
+    }
+    if (min !== undefined && v.length < min) {
+      problems.push(`${where} needs at least ${min} items (got ${v.length})`);
+      return value;
+    }
+    if (max !== undefined && v.length > max) {
+      problems.push(`${where} can have at most ${max} items (got ${v.length})`);
+      return value;
+    }
     v = v.map((item, i) => coerce(schema.items, item, `${where}[${i}]`, problems));
   } else if (type === 'object') {
     if (typeof v === 'string' && v.trim().startsWith('{')) {
