@@ -56,7 +56,9 @@ const CHROME_ERRORS = [
   [
     // A blank tab gets Chrome's "can't access" errors too: say what's really wrong.
     (raw, url) =>
-      /^Cannot access contents of url "about:blank"/.test(raw) || (/^Cannot access contents/.test(raw) && (url === '' || /^about:blank/.test(url || '')))
+      // Chrome words it two ways, depending on whether the tab's first document has committed.
+      /^Cannot access contents of url "about:blank"|^Cannot access "about:blank"/.test(raw) ||
+      (/^Cannot access contents/.test(raw) && (url === '' || /^about:blank/.test(url || '')))
         ? []
         : null,
     () => "This tab is blank (about:blank), so there's nothing to read or act on yet. Open a page in it with navigate first.",

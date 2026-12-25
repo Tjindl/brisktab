@@ -47,6 +47,9 @@ test('raw Chrome errors become what happened and what to do; other messages pass
 
   // A blank tab: told by the tab's address when Chrome's message doesn't say.
   assert.match(explainChromeError('Cannot access contents of url "about:blank". Extension manifest must request permission to access this host.', 'read_page'), /tab is blank .*navigate first/);
+  // Chrome's other wording, while a new blank tab's first document is still committing.
+  const opaque = 'Cannot access "about:blank" at origin "null". Extension must have permission to access the frame\'s origin, and matchAboutBlank must be true.';
+  assert.match(explainChromeError(opaque, 'read_page'), /tab is blank .*navigate first/);
   assert.match(explainChromeError('Cannot access contents of the page. Extension manifest must request permission to access the respective host.', 'screenshot', {}, 'about:blank'), /tab is blank/);
   assert.match(explainChromeError('Cannot access contents of the page. Extension manifest must request permission to access the respective host.', 'screenshot', {}, 'https://chromewebstore.google.com/'), /off-limits/);
 
