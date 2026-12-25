@@ -10,7 +10,7 @@
 - **Your own dialogs are left to you.** A dialog from your own browsing shows as usual; while it's open, the agent's calls on that tab fail at once with what the page asked, and ask the agent to have you answer it.
 
 ### Privacy and blocked sites
-- **Sites you block stay closed however the agent tries.** Block rules were checked only against the page a tab was on, so an agent could open a blocked site with `tab_create`, `navigate` to it, or reach it inside `batch_actions`, whose steps then acted on it and returned its text. Now a call that would open a blocked site is refused; a batch stops at a step on a blocked page (after a link or a redirect) and shows nothing of it; a redirect onto one returns no title; and `read_tabs_batch` refuses blocked tabs one by one, instead of judging all of them by the active tab.
+- **Sites you block stay closed however the agent tries.** Block rules were checked only against the page a tab was on, so an agent could open a blocked site with `tab_create`, `navigate` to it, or reach it inside `batch_actions`, whose steps then acted on it and returned its text. Now a call that would open a blocked site is refused; a batch stops at a step on a blocked page (after a link or a redirect) and shows nothing of it; a redirect onto one returns no title; and `read_tabs_batch` refuses blocked tabs one by one, instead of judging all of them by the active tab. `tabs_list` and `tab_focus` show a blocked tab's URL but not its title.
 - **One-time codes and card details are masked like passwords.** Fields sites mark as one-time codes or card number, security code or expiry read as `••••••` when filled. Text typed into any of these, or into a password field, is masked in the side panel's activity log and its Playwright export too.
 
 ### Errors reach the agent
@@ -18,8 +18,9 @@
 - **`execute_js`** errors show the page's error without Brisktab's wrapper in the stack, and a syntax error says the code didn't run. Code that ran but returned something that can't be sent (`window`, a function) is a result with a note instead of a failure the agent might repeat.
 - **Chrome disconnecting mid-action** fails the action at once with what happened, instead of after the 45 s timeout. Quitting Chrome is noticed right away too: a socket closed cleanly used to look connected until the heartbeat noticed, up to 65 s later.
 - **Pages that fail to load** are errors that say why (`net::ERR_NAME_NOT_RESOLVED`: the address doesn't exist, or there's no internet). Before, `navigate` reported success with Chrome's error page. `tab_create` reports `loadError`; a stopped or slow load comes back with a note.
-- **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type or an unknown option gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
+- **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type, an unknown option or a list of the wrong length (`screenshot`'s `region` needs 4 numbers; `batch_actions` takes up to 25 steps) gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
 - **A page that stops responding** is reported after one wait, with what may cause it (a dialog such as an alert), instead of being retried for a second timeout.
+- **A moment's drop is told apart from a closed Chrome.** When Chrome restarts Brisktab's background worker, the extension comes back within 30 s by itself; calls in that gap now tell the agent to retry in a few seconds rather than to ask you to open Chrome.
 - **With Chrome closed, calls fail in about a second** instead of 6. The bridge still waits up to 6 s when Chrome may be about to reconnect: just after the bridge starts, and for a minute after Chrome drops.
 - **A bridge that won't start** says why (for example, another program on port 19229), to the agent, in the extension and in `doctor`, from `~/.brisktab/bridge.log`.
 - **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
@@ -40,6 +41,8 @@
 - **`npx brisktab agents`** changes that choice later, for example after installing a new AI app: it adds Brisktab to apps you select and removes it from apps you unselect. `--agents antigravity,cursor` (or `all`, `none`) does the same without asking.
 - **`npx brisktab config`** prints the MCP entry for an app setup doesn't know.
 - **`npx brisktab doctor`** ends with each problem it found and how to fix it, and shows why the bridge last failed to start.
+- **Updating brings every app's entry up to date.** Run without a terminal (by an agent, say), `npx brisktab setup` kept the apps' 1.6.0 entries, which name a fixed Node path, so the Node.js fix above didn't reach them. It now keeps who has access and refreshes their entries (`--no-agents` still leaves apps alone). `doctor` flags an app whose entry names a Node that's gone.
+- **A damaged `~/.brisktab/bridge.json` is repaired.** A port that isn't a number from 1 to 65535 made the bridge listen on a file named after it, where Chrome can't reach it, and a short or non-text token was used as is. Both are now replaced.
 - **Settings files are never mangled.** An app's settings whose `mcpServers` isn't a set of named servers is left alone with a reason (it was turned into numbered keys), and a file setup can't write says so plainly instead of `EACCES`.
 - **Simpler output.** One line per step, then setup waits for the extension and shows when it connects, and ends with the one thing left to do, naming the apps to restart. Colour only in a terminal, and none with `NO_COLOR`.
 
