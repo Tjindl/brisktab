@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS, PERMISSION_MODES, SETTINGS_VERSION } from '../shared/
 import { appAccessError, evaluatePermission, extractHostname, OPTIONAL_PERMISSION_FOR, TABLESS_TOOLS } from '../shared/permissions.js';
 import { BridgeClient } from './bridge-client.js';
 import { CdpManager } from './cdp-manager.js';
-import { ToolExecutor } from './tool-executor.js';
+import { destinationUrls, ToolExecutor } from './tool-executor.js';
 import { ActionRecorder, compactArgs } from './recorder.js';
 import { MediaManager } from './media.js';
 import { classifyToolRisk } from '../shared/permissions.js';
@@ -314,7 +314,8 @@ async function handleToolRequest({ sessionId, sessionName = '', tool, args }) {
   let targetUrl = '';
   let tabId = args?.tab_id ?? null;
 
-  if (!TABLESS_TOOLS.has(tool) || tool === 'tab_focus') {
+  // read_tabs_batch reads the tabs it names, not the active one: the executor checks each.
+  if ((!TABLESS_TOOLS.has(tool) || tool === 'tab_focus') && tool !== 'read_tabs_batch') {
     try {
       const tab = await executor.resolveTab(args?.tab_id);
       tabId = tab.id;
@@ -326,7 +327,7 @@ async function handleToolRequest({ sessionId, sessionName = '', tool, args }) {
     targetUrl = args.url;
   }
 
-  const verdict = evaluatePermission({ tool, url: targetUrl, settings });
+  const verdict = evaluatePermission({ tool, url: targetUrl, settings, destinations: destinationUrls(tool, args) });
   // Browser-data tools need an optional Chrome permission the user grants on first use.
   const optionalPermission = OPTIONAL_PERMISSION_FOR[tool];
   const granted = optionalPermission

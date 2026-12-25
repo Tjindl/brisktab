@@ -96,6 +96,24 @@ export function isRestrictedChromeUrl(url) {
 }
 
 /**
+ * The user's block rule that covers this URL, or ''. Chrome's own pages are left out: Chrome
+ * keeps extensions off them anyway, and opening one (chrome://downloads, say) is harmless.
+ */
+export function blockRuleFor(url, settings) {
+  if (!url || isRestrictedChromeUrl(url)) return '';
+  return (settings?.blockedDomains || []).find((pattern) => matchesDomainPattern(url, pattern)) || '';
+}
+
+/** What the agent is told about a site the user blocked; opening: the call would have opened it. */
+export function blockedSiteMessage(url, rule, { opening = false } = {}) {
+  const site = extractHostname(url) || url;
+  return (
+    `The user blocked ${site} in Brisktab (rule "${rule}"), so Brisktab ${opening ? "won't open it" : "can't read or act on this page"}. ` +
+    "Don't try to reach it another way: tell the user if you need it."
+  );
+}
+
+/**
  * The user can turn Brisktab off for one AI app in the side panel. Apps report their own names
  * (MCP clientInfo), so this separates the user's apps; it isn't a lock against other programs.
  * Returns the message for the agent, or '' if the app may act.
@@ -113,7 +131,7 @@ export function appAccessError(appName, settings) {
  * Default mode is AUTOPILOT so the agent can browse, click, type, and interact seamlessly
  * without interrupting the user with permission popups.
  */
-export function evaluatePermission({ tool, url = '', settings }) {
+export function evaluatePermission({ tool, url = '', settings, destinations = [] }) {
   if (settings?.paused) {
     return {
       allow: false,
@@ -130,6 +148,15 @@ export function evaluatePermission({ tool, url = '', settings }) {
 
   if (ALWAYS_ASK_TOOLS.has(tool)) {
     return { allow: false, needsApproval: true, alwaysAsk: true, reason: 'Searching your history needs your OK every time.', domain: '' };
+  }
+
+  // Where the call would send a tab (navigate, tab_create, a batch's navigate steps): a site the
+  // user blocked is never opened, whatever the current tab shows.
+  for (const dest of destinations) {
+    const rule = blockRuleFor(dest, settings);
+    if (rule) {
+      return { allow: false, needsApproval: false, reason: blockedSiteMessage(dest, rule, { opening: true }), domain: extractHostname(dest) };
+    }
   }
 
   // Tab management and browser-data tools never get blocked by the current tab's URL
@@ -152,12 +179,7 @@ export function evaluatePermission({ tool, url = '', settings }) {
           domain,
         };
       }
-      return {
-        allow: false,
-        needsApproval: false,
-        reason: `The user blocked ${domain || url} in Brisktab (rule "${pattern}"), so Brisktab can't read or act on this page. Don't try to reach it another way: tell the user if you need it.`,
-        domain,
-      };
+      return { allow: false, needsApproval: false, reason: blockedSiteMessage(url, pattern), domain };
     }
   }
 

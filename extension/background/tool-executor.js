@@ -1,5 +1,5 @@
 import { VIEWPORT_PRESETS, TAB_GROUP_COLORS } from '../shared/constants.js';
-import { isRestrictedChromeUrl } from '../shared/permissions.js';
+import { blockRuleFor, blockedSiteMessage, isRestrictedChromeUrl } from '../shared/permissions.js';
 import { formatFullSnapshot, diffSnapshots } from '../shared/snapshot-diff.js';
 import { historySearch, bookmarksSearch, downloadsList, downloadsWait } from './browser-data.js';
 
@@ -167,6 +167,20 @@ export function normalizeUrl(input) {
   if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^(about|data|javascript|mailto|blob|view-source):/i.test(t)) return t;
   if (/^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|0\.0\.0\.0)(:\d+)?(\/|$)/i.test(t)) return `http://${t}`;
   return `https://${t}`;
+}
+
+/** Where a call will send a tab, normalized as navigate does (back, forward and reload are unknown ahead). */
+export function destinationUrls(tool, args) {
+  const urls = [];
+  const add = (u) => {
+    const t = String(u || '').trim();
+    if (t && !['back', 'forward', 'reload'].includes(t)) urls.push(normalizeUrl(t));
+  };
+  if (tool === 'navigate' || tool === 'tab_create') add(args?.url);
+  if (tool === 'batch_actions' && Array.isArray(args?.actions)) {
+    for (const step of args.actions) if (step?.action === 'navigate') add(step.url);
+  }
+  return urls;
 }
 
 export class ToolExecutor {
@@ -340,6 +354,18 @@ export class ToolExecutor {
     } finally {
       this.cdp.touch(tabId);
     }
+  }
+
+  /** The agent's message if the user blocked this URL in Brisktab, else ''. */
+  _blocked(url, opts) {
+    const rule = blockRuleFor(url, this.getSettings?.());
+    return rule ? blockedSiteMessage(url, rule, opts) : '';
+  }
+
+  /** A navigation can end on a blocked site (a redirect, back): say so, and show nothing of it. */
+  _landedOnBlocked(tab, extra = {}) {
+    const blocked = this._blocked(tab.url);
+    return blocked ? { tabId: tab.id, url: tab.url, blocked: true, ...extra, note: `The tab ended up on ${tab.url}. ${blocked}` } : null;
   }
 
   /** Throws a clear error for pages Chrome won't let an extension script. */
@@ -882,6 +908,8 @@ export class ToolExecutor {
         }
         const groupId = await this.ensureSessionGroup(sessionId, tab.id);
         const updated = await chrome.tabs.get(tab.id);
+        const landed = this._landedOnBlocked(updated, { windowId: updated.windowId, groupId });
+        if (landed) return landed;
         return {
           tabId: updated.id,
           windowId: updated.windowId,
@@ -936,6 +964,8 @@ export class ToolExecutor {
         const problem = navigationProblem(nav, target, timeoutMs);
         if (problem.error) throw new Error(problem.error);
         const updated = await chrome.tabs.get(tab.id);
+        const landed = this._landedOnBlocked(updated, { status: updated.status || '' });
+        if (landed) return landed;
         return {
           tabId: updated.id,
           url: updated.url || '',
@@ -990,6 +1020,8 @@ export class ToolExecutor {
 
         const results = await Promise.allSettled(
           tabIds.map(async (id) => {
+            const blocked = this._blocked((await chrome.tabs.get(id)).url);
+            if (blocked) throw new Error(blocked);
             if (format === 'interactive') {
               const raw = await this.callDom(id, 'captureSnapshot', { mode: 'interactive' });
               this.snapshotCache.set(id, raw);
@@ -1231,6 +1263,12 @@ export class ToolExecutor {
             try {
               const tool = STEP_TOOLS[step.action];
               if (!tool) throw new Error(`Unsupported batch action: ${step.action}`);
+              // An earlier step can leave the allowed site (a link, a redirect): don't act on a
+              // page the user blocked. Navigating away from one is fine, as at the top level.
+              if (tool !== 'navigate') {
+                const blocked = this._blocked((await chrome.tabs.get(tab.id)).url);
+                if (blocked) throw new Error(blocked);
+              }
               // A batch-level trusted flag applies to every step that supports it, unless the step overrides.
               const stepArgs = { ...(args.trusted && TRUSTABLE.has(step.action) ? { trusted: true } : {}), ...step, tab_id: tab.id };
               if (step.action === 'hover') stepArgs.hover_only = true;
@@ -1256,7 +1294,11 @@ export class ToolExecutor {
 
         const returnSnap = args.return_snapshot || 'diff';
         let snapshotInfo = null;
-        if (returnSnap !== 'none') {
+        const endTab = await chrome.tabs.get(tab.id).catch(() => null);
+        const endBlocked = endTab ? this._blocked(endTab.url) : '';
+        if (endBlocked) {
+          snapshotInfo = { text: `The tab is now on ${endTab.url}. ${endBlocked}` };
+        } else if (returnSnap !== 'none') {
           try {
             snapshotInfo = await this.execute({
               sessionId,

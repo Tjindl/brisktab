@@ -112,3 +112,30 @@ test('an app the user turned off gets a message telling the agent to stop and te
   assert.match(msg, /turned off Brisktab for Cursor/);
   assert.match(msg, /Don't retry: tell the user/);
 });
+
+test('a call that would open a site the user blocked is refused, whichever tool would open it', async () => {
+  const { destinationUrls } = await import('../extension/background/tool-executor.js');
+  const settings = { permissionMode: PERMISSION_MODES.AUTOPILOT, blockedDomains: ['chrome://*', '*.bank.example'] };
+  const from = 'https://news.example/';
+  const calls = [
+    ['tab_create', { url: 'my.bank.example/login' }],
+    ['navigate', { url: 'https://bank.example/' }],
+    ['batch_actions', { actions: [{ action: 'click', selector: '#a' }, { action: 'navigate', url: 'my.bank.example' }, { action: 'click', selector: '#b' }] }],
+  ];
+  for (const [tool, args] of calls) {
+    const v = evaluatePermission({ tool, url: from, settings, destinations: destinationUrls(tool, args) });
+    assert.equal(v.allow, false, tool);
+    assert.equal(v.needsApproval, false, tool);
+    assert.match(v.reason, /^The user blocked (my\.)?bank\.example in Brisktab \(rule "\*\.bank\.example"\), so Brisktab won't open it\. Don't try/, tool);
+  }
+  // Allowed destinations, back/forward/reload and Chrome's own pages (Chrome guards those) go ahead.
+  for (const [tool, args] of [
+    ['navigate', { url: 'https://news.example/next' }],
+    ['navigate', { url: 'back' }],
+    ['tab_create', { url: 'chrome://downloads' }],
+    ['tab_create', {}],
+  ]) {
+    const v = evaluatePermission({ tool, url: from, settings, destinations: destinationUrls(tool, args) });
+    assert.equal(v.allow, true, `${tool} ${JSON.stringify(args)}`);
+  }
+});

@@ -113,6 +113,11 @@ function serveFixtures() {
       }, Number(url.searchParams.get('ms') || 0));
       return;
     }
+    if (url.pathname === '/redirect') {
+      res.writeHead(302, { Location: url.searchParams.get('to') || '/' });
+      res.end();
+      return;
+    }
     if (url.pathname === '/api/fail') {
       res.writeHead(500, { 'Content-Type': 'application/json' });
       res.end('{"error":"boom"}');
