@@ -62,51 +62,21 @@ A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that
 
 ---
 
-## Quick Start (Under 60 Seconds)
+## Quick Start
 
-### 1. Initialize the Bridge Token & Config
-```bash
-npm run setup
-```
-This creates `~/.brisktab/bridge.json` (mode `0600`) with your local port (`19229`) and random 256-bit bridge token.
+You need Node.js 18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc or Vivaldi).
 
-### 2. Install the Chrome Extension
-1. Open [Brisktab on the Chrome Web Store](https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm) and click **Add to Chrome** (works in Chrome, Edge, Brave and Arc).
-2. Click the **Brisktab** toolbar icon. Under **Connect Brisktab**, paste the token from step 1 and click **Connect**. The status line reads "Bridge running, no agent session open" once the bridge is up, and "Connected to your agent" while your agent is using it. Your agent starts the bridge automatically; `npm run daemon` starts it by hand.
+1. **Add the extension** from the [Chrome Web Store](https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm).
+2. **Run setup:**
+   ```bash
+   npx brisktab setup
+   ```
+   It installs the bridge in `~/.brisktab`, registers native messaging so the extension connects by itself (no token, no Chrome restart), and, once you say yes, adds Brisktab to the agents it finds: Antigravity (as a plugin with agent rules and the `chrome-autopilot` skill), Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI. For any other MCP client it prints the server entry to add.
+3. **Restart your agent** and ask it: "List my open Chrome tabs."
 
-*(Optional — Native Messaging without pasting tokens)*:
-```bash
-node bin/brisktab-setup.mjs --extension-id pjcegiponnjfmkbfiapcjhjahecbpdpm
-```
-That is the Chrome Web Store ID; for an unpacked copy, use the ID from its card on `chrome://extensions`.
+`npx brisktab doctor` checks everything; `npx brisktab@latest setup` updates the bridge (the extension updates itself); `npx brisktab uninstall` removes everything setup added. On Windows, native messaging isn't set up automatically yet: paste the token setup prints into the extension's popup.
 
-*(Working on the extension itself?)* Load your copy instead: open `chrome://extensions`, enable **Developer mode**, click **Load unpacked** and select the [`extension/`](./extension) folder. Remove the store version first so both don't connect.
-
-### 3. Connect your agent
-**Option A — Google Antigravity plugin (Recommended for Antigravity):**
-```bash
-node bin/brisktab-setup.mjs --install-plugin
-```
-This installs `brisktab` (MCP server + agent rules + `chrome-autopilot` skill) to `~/.gemini/config/plugins/brisktab`.
-
-**Option B — Add directly to `~/.gemini/config/mcp_config.json`:**
-```json
-{
-  "mcpServers": {
-    "brisktab": {
-      "command": "node",
-      "args": ["/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs"]
-    }
-  }
-}
-```
-
-**Option C — Any other MCP client:** register a stdio MCP server named `brisktab` with command `node` and argument `/ABSOLUTE/PATH/TO/brisktab/bin/brisktab-mcp.mjs`.
-
-### 4. Verify Health
-```bash
-npm run doctor
-```
+**Working on Brisktab itself:** clone the repo, remove the store version, load `extension/` with **Load unpacked** on `chrome://extensions` (Developer mode on), then run `npm run setup -- --extension-id <ID from its card>`. A clone runs in place instead of being copied to `~/.brisktab`.
 
 ---
 

@@ -15,7 +15,7 @@ Thanks for helping. Bug reports, ideas and pull requests are all welcome.
 
 ## Reporting bugs
 
-Open an issue with the steps to reproduce, what you expected, what happened, your OS, your Chrome version, and the output of `npm run doctor`.
+Open an issue with the steps to reproduce, what you expected, what happened, your OS, your Chrome version, and the output of `npx brisktab doctor` (or `npm run doctor` in a clone).
 
 ## Other ways to help
 

@@ -131,28 +131,21 @@
   </section>
 
   <section aria-labelledby="setup">
-    <h2 id="setup">Set up in four steps</h2>
-    <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi. The extension comes from the Chrome Web Store and the bridge it talks to from GitHub; Brisktab has no dependencies to install.</p>
+    <h2 id="setup">Set up in three steps</h2>
+    <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi.</p>
     <ol class="steps">
       <li>
         <h3>Add the extension</h3>
         <p>Open <a href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Brisktab on the Chrome Web Store</a> and click <b>Add to Chrome</b>.</p>
       </li>
       <li>
-        <h3>Get the bridge and create your token</h3>
-<pre><code>git clone https://github.com/Tjindl/brisktab.git
-cd brisktab
-npm run setup</code></pre>
-        <p>Setup prints a bridge token. Keep that terminal open.</p>
+        <h3>Run setup</h3>
+<pre><code>npx brisktab setup</code></pre>
+        <p>It installs the bridge, connects the extension by itself (no token to paste) and adds Brisktab to the AI agents it finds, such as Antigravity, Claude Code and Cursor.</p>
       </li>
       <li>
-        <h3>Connect</h3>
-        <p>Click the Brisktab icon in the toolbar. Under <b>Connect Brisktab</b>, paste the token and click <b>Connect</b>.</p>
-      </li>
-      <li>
-        <h3>Add it to your agent</h3>
-<pre><code>node bin/brisktab-setup.mjs --install-plugin</code></pre>
-        <p>That installs the Antigravity plugin. For other MCP clients, <a href="docs.html#agent">add one server entry</a>. Then ask your agent: “List my open Chrome tabs.”</p>
+        <h3>Ask your agent</h3>
+        <p>Restart your agent, then ask it: “List my open Chrome tabs.” Another MCP client? Setup prints <a href="docs.html#agent">the line to add</a>.</p>
       </li>
     </ol>
     <p><a class="btn" href="docs.html#install">Full instructions and troubleshooting</a></p>
