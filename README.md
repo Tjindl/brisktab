@@ -71,10 +71,10 @@ You need Node.js 18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc or
    ```bash
    npx brisktab setup
    ```
-   It installs the bridge in `~/.brisktab`, registers native messaging so the extension connects by itself (no token, no Chrome restart), and, once you say yes, adds Brisktab to the agents it finds: Antigravity (as a plugin with agent rules and the `chrome-autopilot` skill), Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI. For any other MCP client it prints the server entry to add.
+   It installs the bridge in `~/.brisktab`, registers native messaging so the extension connects by itself (no token, no Chrome restart), and asks which AI apps it found can use Chrome: Antigravity (as a plugin with agent rules and the `chrome-autopilot` skill), Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI. Then it waits until the extension connects.
 3. **Restart your agent** and ask it: "List my open Chrome tabs."
 
-`npx brisktab doctor` checks everything; `npx brisktab@latest setup` updates the bridge (the extension updates itself); `npx brisktab uninstall` removes everything setup added. On Windows, native messaging isn't set up automatically yet: paste the token setup prints into the extension's popup.
+`npx brisktab agents` changes which apps have access (run it again after installing a new one); `npx brisktab config` prints the MCP entry for any other app; `--agents antigravity,cursor` (or `all`, `none`) answers without asking; `npx brisktab doctor` checks everything; `npx brisktab@latest setup` updates the bridge (the extension updates itself); `npx brisktab uninstall` removes everything setup added. On Windows, native messaging isn't set up automatically yet: paste the token setup prints into the extension's popup.
 
 **Working on Brisktab itself:** clone the repo, remove the store version, load `extension/` with **Load unpacked** on `chrome://extensions` (Developer mode on), then run `npm run setup -- --extension-id <ID from its card>`. A clone runs in place instead of being copied to `~/.brisktab`.
 

@@ -31,6 +31,7 @@
           <li><a href="#step-load">1. Add the extension</a></li>
           <li><a href="#step-code">2. Run setup</a></li>
           <li><a href="#agent">3. Try it</a></li>
+          <li><a href="#access">Change which apps have access</a></li>
           <li><a href="#step-check">Check it works</a></li>
           <li><a href="#native">Windows, or a token</a></li>
           <li><a href="#from-source">From source</a></li>
@@ -91,15 +92,19 @@
     <ul>
       <li>Installs the bridge in <code>~/.brisktab</code>, so it keeps working when npm clears its download cache.</li>
       <li>Lets Chrome start the bridge for the extension (native messaging) in each Chromium browser it finds: Chrome, Chrome Canary, Chromium, Brave, Arc, Edge and Vivaldi.</li>
-      <li>Finds the AI agents on your computer (Antigravity, Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI) and, once you say yes, adds Brisktab to each. It changes only Brisktab's own entry in their settings.</li>
+      <li>Finds the AI apps on your computer (Antigravity, Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI) and asks which of them can use Chrome. Move with the arrow keys, press space to select an app and Enter to confirm. Nothing is selected until you choose it. Setup changes only Brisktab's own entry in each app's settings.</li>
     </ul>
-    <p>The extension connects by itself within about 15 seconds. There's no token to paste and no need to restart Chrome. The popup then says "Bridge running, no agent session open".</p>
-    <p>Add <code>--yes</code> to skip the question, or <code>--no-agents</code> to leave your agents' settings alone.</p>
+    <p>Then setup waits for the extension. If you haven't added it yet, add it now: it connects by itself within about 15 seconds, with no token to paste and no need to restart Chrome, and setup shows <b>Extension connected</b>. Press Enter to stop waiting.</p>
+    <p>To set up without questions, for example in a script, name the apps: <code>npx brisktab setup --agents antigravity,cursor</code>. The ids are <code>antigravity</code>, <code>claude-code</code>, <code>cursor</code>, <code>claude-desktop</code>, <code>windsurf</code> and <code>gemini-cli</code>, or use <code>all</code> or <code>none</code>.</p>
+
+    <h3 id="access">Change which apps have access</h3>
+<pre><code>npx brisktab agents</code></pre>
+    <p>This shows the same list with the apps that have access already selected. Select or unselect apps and press Enter: setup adds Brisktab to the apps you selected and removes it from the ones you unselected. Run it again whenever you install a new AI app. Restart the apps it names, since a running app keeps the tools it started with.</p>
 
     <h3 id="agent">3. Restart your agent and try it</h3>
     <p>Restart your agent so it loads Brisktab, then ask it: <b>“List my open Chrome tabs.”</b> The popup changes to "Connected to your agent" and the answer lists your tabs.</p>
     <p>For Antigravity, setup installs a plugin in <code>~/.gemini/config/plugins/brisktab</code>. It holds the MCP server, rules that teach the agent to use Brisktab well, and a browser-automation skill.</p>
-    <p><b>An MCP client setup didn't find:</b> setup prints the server entry to add to its MCP settings. It names Node and the bridge by full path, like this:</p>
+    <p><b>An app setup doesn't know:</b> run <code>npx brisktab config</code>. It prints the entry to add to that app's MCP settings, naming Node and the bridge by full path, like this:</p>
 <pre><code>{
   "mcpServers": {
     "brisktab": {

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Setup
+- **Choose which AI apps can use Chrome.** Setup lists the apps it found and you pick any of them (arrow keys, space, Enter); nothing is selected until you choose it. Before, one yes gave every app access.
+- **`npx brisktab agents`** changes that choice later, for example after installing a new AI app: it adds Brisktab to apps you select and removes it from apps you unselect. `--agents antigravity,cursor` (or `all`, `none`) does the same without asking.
+- **`npx brisktab config`** prints the MCP entry for an app setup doesn't know.
+- **Simpler output.** One line per step, then setup waits for the extension and shows when it connects, and ends with the one thing left to do, naming the apps to restart. Colour only in a terminal, and none with `NO_COLOR`.
+
 ## 1.6.0
 
 ### Setup in one command
