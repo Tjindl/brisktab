@@ -125,10 +125,67 @@ function stableNodePath() {
   return process.execPath;
 }
 
+/**
+ * What AI apps run. Outside Windows it's a launcher in ~/.brisktab that finds Node again if it
+ * moved, so updating Node (nvm, fnm, Homebrew) doesn't silently break every app's Brisktab.
+ */
 function mcpEntry(nodePath, root) {
-  const entry = { command: nodePath, args: [path.join(root, 'bin', 'brisktab-mcp.mjs')] };
+  const script = path.join(root, 'bin', 'brisktab-mcp.mjs');
+  const entry =
+    process.platform === 'win32'
+      ? { command: nodePath, args: [script] }
+      : { command: writeLauncher(mcpLauncher(), nodePath, script, { report: 'stderr' }), args: [] };
   if (process.env.BRISKTAB_HOME) entry.env = { BRISKTAB_HOME: getConfigDir() };
   return entry;
+}
+
+const mcpLauncher = () => path.join(getConfigDir(), 'mcp');
+
+/** A native message (4-byte length, then JSON) as printf arguments, for a launcher that can't run Node. */
+function nativeMessagePrintf(obj) {
+  const body = Buffer.from(JSON.stringify(obj), 'utf8');
+  const len = Buffer.alloc(4);
+  len.writeUInt32LE(body.length, 0);
+  const octal = [...len].map((b) => '\\' + b.toString(8).padStart(3, '0')).join('');
+  return `printf '${octal}'; printf '%s' ${shQuote(body.toString('utf8'))}`;
+}
+
+/**
+ * Write a launcher that runs `script` with Node. It tries the Node setup ran with, then other
+ * installs of Node 18 or newer (PATH, Homebrew, Volta, fnm, the newest nvm version), so it keeps
+ * working after Node moves. If there's none, it says so: on stderr for apps, and as a native
+ * message for Chrome, which shows it in the extension.
+ */
+function writeLauncher(file, nodePath, script, { report }) {
+  const missing =
+    `Brisktab can't find Node.js 18 or newer (it was at ${nodePath}). Install Node.js, then run npx brisktab setup in a terminal.`;
+  const lines = [
+    '#!/bin/sh',
+    '# Written by npx brisktab setup.',
+    ...(process.env.BRISKTAB_HOME ? [`BRISKTAB_HOME=${shQuote(getConfigDir())}; export BRISKTAB_HOME`] : []),
+    `NODE=${shQuote(nodePath)}`,
+    'usable() { [ -n "$1" ] && [ -x "$1" ] && "$1" -e \'process.exit(+process.versions.node.split(".")[0] >= 18 ? 0 : 1)\' 2>/dev/null; }',
+    'find_node() {',
+    '  for c in "$(command -v node 2>/dev/null)" /opt/homebrew/bin/node /usr/local/bin/node "$HOME/.volta/bin/node" "$HOME/.local/share/fnm/aliases/default/bin/node"; do',
+    '    if usable "$c"; then echo "$c"; return; fi',
+    '  done',
+    '  best=""',
+    '  for c in "$HOME"/.nvm/versions/node/*/bin/node; do if usable "$c"; then best="$c"; fi; done',
+    '  echo "$best"',
+    '}',
+    '[ -x "$NODE" ] || NODE=$(find_node)',
+    'if [ -z "$NODE" ]; then',
+    report === 'native'
+      ? `  ${nativeMessagePrintf({ type: 'host_error', code: 'node_missing', message: missing })}`
+      : `  echo ${shQuote(missing)} >&2`,
+    '  exit 1',
+    'fi',
+    `exec "$NODE" ${shQuote(script)} "$@"`,
+  ];
+  fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 });
+  fs.writeFileSync(file, lines.join('\n') + '\n', { mode: 0o755 });
+  fs.chmodSync(file, 0o755);
+  return file;
 }
 
 // ---------------------------------------------------------------------------
@@ -170,13 +227,8 @@ function registerNativeMessaging(nodePath, root, extraIds) {
 
   // Chrome starts the host with a minimal PATH (none of Homebrew's or nvm's directories
   // when launched from the Dock), so `#!/usr/bin/env node` can't be relied on: the
-  // wrapper names Node by absolute path.
-  const wrapper = nativeHostWrapper();
-  const lines = ['#!/bin/sh'];
-  if (process.env.BRISKTAB_HOME) lines.push(`BRISKTAB_HOME=${shQuote(getConfigDir())}; export BRISKTAB_HOME`);
-  lines.push(`exec ${shQuote(nodePath)} ${shQuote(path.join(root, 'bin', 'brisktab-native-host.mjs'))} "$@"`);
-  fs.writeFileSync(wrapper, lines.join('\n') + '\n', { mode: 0o755 });
-  fs.chmodSync(wrapper, 0o755);
+  // wrapper names Node by absolute path, and looks for it if it moved.
+  const wrapper = writeLauncher(nativeHostWrapper(), nodePath, path.join(root, 'bin', 'brisktab-native-host.mjs'), { report: 'native' });
 
   const ids = [STORE_EXTENSION_ID, ...extraIds.filter((id) => id !== STORE_EXTENSION_ID)];
   const manifest = {
@@ -580,6 +632,15 @@ async function runDoctor(args) {
     if (health.running) problems.push(["The extension isn't connected", `open Chrome and check Brisktab is added and turned on: ${STORE_URL}`]);
   }
   lines.push(['Native messaging', browsers.length ? `registered for ${browsers.join(', ')}` : 'not registered']);
+  // The launchers find Node again if it moved, but setup should record the new one.
+  for (const launcher of [mcpLauncher(), nativeHostWrapper()]) {
+    const m = fs.existsSync(launcher) && /^NODE='((?:[^']|'\\'')*)'$/m.exec(fs.readFileSync(launcher, 'utf8'));
+    const recorded = m && m[1].replace(/'\\''/g, "'");
+    if (recorded && !fs.existsSync(recorded)) {
+      problems.push([`Node.js moved: Brisktab was set up with ${recorded}, which is gone. It uses another Node 18+ it finds for now`, 'npx brisktab setup']);
+      break;
+    }
+  }
   if (!browsers.length && process.platform !== 'win32') problems.push(["Chrome can't start the bridge for the extension", 'npx brisktab setup']);
 
   let withAccess = 0;

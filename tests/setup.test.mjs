@@ -76,7 +76,11 @@ test('npx setup installs the bridge, registers native messaging and adds Briskta
     assert.ok(script.includes(`'${path.join(app, 'bin', 'brisktab-native-host.mjs')}'`), script);
     assert.ok(fs.statSync(wrapper).mode & 0o100, 'wrapper is executable');
 
-    const entry = { command: path.join(m.bin, 'node'), args: [path.join(app, 'bin', 'brisktab-mcp.mjs')] };
+    // Apps run a launcher that names Node and the server, and finds Node again if it moves.
+    const entry = { command: path.join(m.home, '.brisktab', 'mcp'), args: [] };
+    const launcher = fs.readFileSync(entry.command, 'utf8');
+    assert.ok(launcher.includes(`NODE='${path.join(m.bin, 'node')}'`), launcher);
+    assert.ok(launcher.includes(`'${path.join(app, 'bin', 'brisktab-mcp.mjs')}'`), launcher);
     const cursor = JSON.parse(fs.readFileSync(path.join(m.home, '.cursor', 'mcp.json'), 'utf8'));
     assert.deepEqual(cursor.mcpServers.brisktab, entry);
     assert.deepEqual(cursor.mcpServers.other, { command: 'x' }, 'other servers are kept');
@@ -86,7 +90,7 @@ test('npx setup installs the bridge, registers native messaging and adds Briskta
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(plugin, 'mcp_config.json'), 'utf8')).mcpServers.brisktab, entry);
 
     const claude = fs.readFileSync(m.claudeLog, 'utf8');
-    assert.ok(claude.includes(`mcp add --scope user brisktab -- ${entry.command} ${entry.args[0]}`), claude);
+    assert.ok(claude.includes(`mcp add --scope user brisktab -- ${entry.command}`), claude);
 
     // Agents that weren't found are left alone.
     assert.ok(!fs.existsSync(path.join(m.home, '.codeium')));
@@ -228,7 +232,9 @@ test('config prints an MCP entry pointing at the installed bridge', { skip: proc
     const r = m.run(setupScript, 'config');
     assert.equal(r.status, 0, r.stderr);
     const json = JSON.parse(r.stdout.slice(r.stdout.indexOf('{'), r.stdout.lastIndexOf('}') + 1));
-    assert.deepEqual(json.mcpServers.brisktab.args, [path.join(m.home, '.brisktab', 'app', 'bin', 'brisktab-mcp.mjs')]);
+    assert.equal(json.mcpServers.brisktab.command, path.join(m.home, '.brisktab', 'mcp'));
+    const launcher = fs.readFileSync(json.mcpServers.brisktab.command, 'utf8');
+    assert.ok(launcher.includes(path.join(m.home, '.brisktab', 'app', 'bin', 'brisktab-mcp.mjs')), launcher);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
@@ -245,6 +251,63 @@ test('doctor ends with each problem and its fix, including why the bridge last f
     assert.match(r.stdout, /Cursor\s+has access/);
     assert.match(r.stdout, /! The bridge won't start: port 1 is already in use by another program/);
     assert.doesNotMatch(r.stdout, /Everything is in place/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('the launchers find another Node 18+ when the one setup used is gone, and skip older ones', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    assert.equal(m.run(npxCopy(m.tmp), 'setup', '--no-agents', '--no-wait').status, 0);
+    // An nvm folder with a too-old Node and a usable one; then the Node setup used disappears.
+    const nvm = path.join(m.home, '.nvm', 'versions', 'node');
+    fs.mkdirSync(path.join(nvm, 'v16.20.2', 'bin'), { recursive: true });
+    fs.writeFileSync(path.join(nvm, 'v16.20.2', 'bin', 'node'), '#!/bin/sh\nexit 1\n', { mode: 0o755 }); // fails the version check
+    fs.mkdirSync(path.join(nvm, 'v24.0.0', 'bin'), { recursive: true });
+    fs.symlinkSync(process.execPath, path.join(nvm, 'v24.0.0', 'bin', 'node'));
+    fs.rmSync(path.join(m.bin, 'node'));
+
+    const doctor = m.run(npxCopy(m.tmp), 'doctor');
+    assert.match(doctor.stdout, /Node\.js moved: Brisktab was set up with .*, which is gone/);
+
+    const launcher = path.join(m.home, '.brisktab', 'mcp');
+    const r = spawnSync('sh', ['-x', launcher], { input: '', encoding: 'utf8', env: { HOME: m.home, PATH: '/usr/bin:/bin' } });
+    const chosen = /^\+ exec (\S+)/m.exec(r.stderr)?.[1];
+    assert.ok(chosen, r.stderr);
+    assert.ok(!chosen.includes('v16'), `skips the old Node: ${chosen}`);
+    const major = Number(spawnSync(chosen, ['-p', 'process.versions.node.split(".")[0]'], { encoding: 'utf8' }).stdout);
+    assert.ok(major >= 18, `${chosen} is Node ${major}`);
+    assert.equal(r.status, 0, 'the server ran and exited when stdin closed');
+  } finally {
+    // The server may have started a bridge for this home (on the fake machine's port): stop it.
+    for (let i = 0; i < 15; i++) {
+      const st = spawnSync('curl', ['-s', '--max-time', '0.3', 'http://127.0.0.1:19977/health'], { encoding: 'utf8' }).stdout;
+      const pid = /"pid":(\d+)/.exec(st)?.[1];
+      if (pid && st.includes(m.home)) {
+        process.kill(Number(pid), 'SIGTERM');
+        break;
+      }
+      spawnSync('sleep', ['0.1']);
+    }
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test("with no usable Node, Chrome's launcher answers with a native message the extension shows", { skip: process.platform === 'win32' }, async () => {
+  const { NativeMessageDecoder } = await import('../server/native-framing.mjs');
+  const m = fakeMachine();
+  try {
+    assert.equal(m.run(npxCopy(m.tmp), 'setup', '--no-agents', '--no-wait').status, 0);
+    const script = fs.readFileSync(path.join(m.home, '.brisktab', 'native-host'), 'utf8');
+    const say = script.split('\n').find((l) => l.trim().startsWith("printf '\\"));
+    assert.ok(say, script);
+    const out = spawnSync('sh', ['-c', say]).stdout;
+    const got = [];
+    new NativeMessageDecoder((msg) => got.push(msg), (err) => assert.fail(err.message)).push(out);
+    assert.equal(got.length, 1, 'exactly one well-formed message');
+    assert.equal(got[0].type, 'host_error');
+    assert.match(got[0].message, /can't find Node\.js 18 or newer .*npx brisktab setup/);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
