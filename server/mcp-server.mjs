@@ -33,6 +33,7 @@ export class BridgeIpcClient {
   }
 
   async ensureConnected() {
+    if (this.closed) throw new Error('Brisktab is shutting down.');
     if (this.socket && !this.socket.destroyed) return;
     if (this.connecting) return this.connecting;
 
@@ -42,6 +43,13 @@ export class BridgeIpcClient {
       } catch {
         if (!this.autoStartDaemon) {
           throw new Error(`Could not connect to bridge daemon at ${this.ipcPath}`);
+        }
+        if (!fs.existsSync(DAEMON_SCRIPT)) {
+          // Uninstalled (or moved) while this app kept running. Starting nothing beats recreating ~/.brisktab.
+          throw new Error(
+            "Brisktab's files were removed from this computer, so it can't reach Chrome. Ask the user to run npx brisktab setup " +
+              "in a terminal, or to remove Brisktab from this app's MCP settings, then restart this app."
+          );
         }
         const spawnedAt = Date.now();
         this._spawnDaemon();
@@ -97,6 +105,12 @@ export class BridgeIpcClient {
 
       sock.once('error', fail);
       sock.once('connect', () => {
+        if (this.closed) {
+          // close() ran while this connect was in flight: don't keep the process alive.
+          sock.destroy();
+          fail(new Error('Brisktab is shutting down.'));
+          return;
+        }
         sock.setNoDelay(true);
         this.socket = sock;
         this.buffer = '';
@@ -182,6 +196,7 @@ export class BridgeIpcClient {
   }
 
   async close() {
+    this.closed = true;
     if (this.socket) {
       this.socket.end();
       this.socket = null;
@@ -193,9 +208,10 @@ export class BridgeIpcClient {
  * Zero-dependency MCP JSON-RPC 2.0 Stdio Server.
  */
 export class BrisktabMcpServer {
-  constructor({ stdin = process.stdin, stdout = process.stdout, bridgeClient = null } = {}) {
+  constructor({ stdin = process.stdin, stdout = process.stdout, bridgeClient = null, onExit = null } = {}) {
     this.stdin = stdin;
     this.stdout = stdout;
+    this.onExit = onExit; // called once the app closed stdin and the bridge connection is closed
     this.bridge = bridgeClient || new BridgeIpcClient();
     this.buffer = '';
   }
@@ -206,8 +222,12 @@ export class BrisktabMcpServer {
 
     this.stdin.setEncoding('utf8');
     this.stdin.on('data', (chunk) => this._onChunk(chunk));
+    // The app closed stdin (it quit, or restarted its servers): don't outlive it.
     this.stdin.on('end', () => {
-      this.bridge.close().catch(() => {});
+      this.bridge
+        .close()
+        .catch(() => {})
+        .finally(() => this.onExit?.());
     });
   }
 
@@ -233,12 +253,6 @@ export class BrisktabMcpServer {
     this.stdout.write(JSON.stringify(msg) + '\n');
   }
 
-  _sendError(id, code, message, data) {
-    const err = { code, message };
-    if (data !== undefined) err.data = data;
-    this._send({ jsonrpc: '2.0', id: id ?? null, error: err });
-  }
-
   _onChunk(chunk) {
     this.buffer += chunk;
     let idx;
@@ -251,108 +265,107 @@ export class BrisktabMcpServer {
       try {
         req = JSON.parse(line);
       } catch {
-        this._sendError(null, -32700, 'Parse error');
+        this._send(rpcError(null, -32700, 'Parse error'));
         continue;
       }
 
-      this._handleMessage(req).catch((err) => {
-        if (req && req.id !== undefined) {
-          this._sendError(req.id, -32603, err.message || 'Internal error');
+      // JSON-RPC batches (allowed by MCP 2025-03-26) get one array reply; unanswered, the client hangs.
+      if (Array.isArray(req)) {
+        if (req.length === 0) {
+          this._send(rpcError(null, -32600, 'Invalid Request: empty batch'));
+          continue;
         }
-      });
+        Promise.all(req.map((r) => this._reply(r))).then((replies) => {
+          const out = replies.filter(Boolean);
+          if (out.length) this._send(out);
+        });
+        continue;
+      }
+      this._reply(req).then((reply) => reply && this._send(reply));
+    }
+  }
+
+  /** The response to one request, or null for a notification. Never rejects. */
+  async _reply(req) {
+    try {
+      return await this._handleMessage(req);
+    } catch (err) {
+      return req && req.id !== undefined ? rpcError(req.id, -32603, err?.message || 'Internal error') : null;
     }
   }
 
   async _handleMessage(req) {
-    if (!req || req.jsonrpc !== '2.0') {
-      if (req?.id !== undefined) {
-        this._sendError(req.id, -32600, 'Invalid Request');
-      }
-      return;
+    if (!req || typeof req !== 'object' || req.jsonrpc !== '2.0') {
+      return req?.id !== undefined ? rpcError(req.id, -32600, 'Invalid Request') : null;
     }
 
     const { id, method, params } = req;
 
     // Notifications have no id and require no response
     if (id === undefined) {
-      return;
+      return null;
     }
+    const ok = (result) => ({ jsonrpc: '2.0', id, result });
 
     if (method === 'initialize') {
-      this.bridge.setClientName?.(appName(params?.clientInfo?.name));
-      const requestedVersion = params?.protocolVersion || '2025-03-26';
-      this._send({
-        jsonrpc: '2.0',
-        id,
-        result: {
-          protocolVersion: requestedVersion,
-          capabilities: {
-            tools: { listChanged: false },
-          },
-          serverInfo: {
-            name: 'brisktab',
-            version: PACKAGE_VERSION,
-          },
+      this.bridge.setClientName?.(appName(params?.clientInfo));
+      return ok({
+        protocolVersion: negotiateProtocolVersion(params?.protocolVersion),
+        capabilities: {
+          tools: { listChanged: false },
+        },
+        serverInfo: {
+          name: 'brisktab',
+          version: PACKAGE_VERSION,
         },
       });
-      return;
     }
 
-    if (method === 'ping') {
-      this._send({ jsonrpc: '2.0', id, result: {} });
-      return;
-    }
+    if (method === 'ping') return ok({});
 
-    if (method === 'tools/list') {
-      this._send({
-        jsonrpc: '2.0',
-        id,
-        result: { tools: TOOL_SCHEMAS },
-      });
-      return;
-    }
+    if (method === 'tools/list') return ok({ tools: TOOL_SCHEMAS });
 
     if (method === 'tools/call') {
       const toolName = params?.name;
       const schema = TOOL_SCHEMAS.find((t) => t.name === toolName);
       if (!schema) {
-        this._sendError(id, -32602, `Unknown tool: ${toolName}. Brisktab's tools are: ${TOOL_SCHEMAS.map((t) => t.name).join(', ')}.`);
-        return;
+        return rpcError(id, -32602, `Unknown tool: ${toolName}. Brisktab's tools are: ${TOOL_SCHEMAS.map((t) => t.name).join(', ')}.`);
       }
       const { args: toolArgs, error: argsError } = checkToolArgs(schema, params?.arguments);
-      if (argsError) {
-        this._send({ jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: argsError }], isError: true } });
-        return;
-      }
+      if (argsError) return ok({ content: [{ type: 'text', text: argsError }], isError: true });
 
       try {
         const result = await this.runTool(toolName, toolArgs);
-        const content = formatMcpToolContent(toolName, result);
-        this._send({
-          jsonrpc: '2.0',
-          id,
-          result: { content, isError: false },
-        });
+        return ok({ content: formatMcpToolContent(toolName, result), isError: false });
       } catch (err) {
-        this._send({
-          jsonrpc: '2.0',
-          id,
-          result: {
-            content: [{ type: 'text', text: `Error executing ${toolName}: ${err.message}` }],
-            isError: true,
-          },
-        });
+        return ok({ content: [{ type: 'text', text: `Error executing ${toolName}: ${err?.message || err}` }], isError: true });
       }
-      return;
     }
 
-    this._sendError(id, -32601, `Method not found: ${method}`);
+    return rpcError(id, -32601, `Method not found: ${method}`);
   }
 }
 
-/** A readable name for the app an MCP client reports in initialize (clientInfo.name). */
-export function appName(clientName) {
-  const raw = String(clientName || '').trim();
+function rpcError(id, code, message) {
+  return { jsonrpc: '2.0', id: id ?? null, error: { code, message } };
+}
+
+// Protocol revisions this server speaks (it only uses tools, which all of them define the same way).
+export const SUPPORTED_PROTOCOL_VERSIONS = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
+
+/** The client's version if this server speaks it, else the newest it does, as the spec asks. */
+export function negotiateProtocolVersion(requested) {
+  return SUPPORTED_PROTOCOL_VERSIONS.includes(requested) ? requested : SUPPORTED_PROTOCOL_VERSIONS[0];
+}
+
+/**
+ * A readable name for the app, from the clientInfo it sends in initialize. Newer clients send a
+ * display title (Claude Code: name "claude-code", title "Claude Code"); older ones only an id.
+ */
+export function appName(clientInfo) {
+  const title = typeof clientInfo?.title === 'string' ? clientInfo.title.trim() : '';
+  if (title) return title.slice(0, 40);
+  const raw = String((typeof clientInfo === 'string' ? clientInfo : clientInfo?.name) || '').trim();
   if (!raw) return '';
   const known = [
     [/claude-code/i, 'Claude Code'],

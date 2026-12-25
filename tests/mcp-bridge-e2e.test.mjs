@@ -213,3 +213,59 @@ test('a bridge that cannot start says why instead of a socket error', async () =
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test('MCP: batches get one array reply, unknown protocol versions get a supported one, app titles are used', async () => {
+  const { appName, negotiateProtocolVersion } = await import('../server/mcp-server.mjs');
+  const stdin = new PassThrough();
+  const stdout = new PassThrough();
+  const named = [];
+  const stub = { ensureConnected: async () => {}, close: async () => {}, setClientName: (n) => named.push(n), callTool: async () => ({ ok: true }) };
+  new BrisktabMcpServer({ stdin, stdout, bridgeClient: stub }).start();
+  const lines = [];
+  stdout.on('data', (d) => lines.push(...d.toString().trim().split('\n').map((l) => JSON.parse(l))));
+  stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2099-01-01', clientInfo: { name: 'claude-code', title: 'Claude Code' } } }) + '\n');
+  stdin.write(JSON.stringify([{ jsonrpc: '2.0', id: 2, method: 'ping' }, { jsonrpc: '2.0', method: 'notifications/initialized' }, { jsonrpc: '2.0', id: 3, method: 'tools/list' }]) + '\n');
+  stdin.write('{not json\n');
+  await new Promise((r) => setTimeout(r, 50));
+
+  assert.equal(lines.find((m) => m.id === 1).result.protocolVersion, '2025-11-25');
+  const batch = lines.find(Array.isArray);
+  assert.deepEqual(batch.map((m) => m.id), [2, 3], 'one reply per request, none for the notification');
+  assert.ok(lines.some((m) => m.error?.code === -32700), 'a parse error is answered, not ignored');
+  assert.deepEqual(named, ['Claude Code']);
+
+  assert.equal(negotiateProtocolVersion('2025-06-18'), '2025-06-18');
+  assert.equal(appName({ name: 'cursor-vscode' }), 'Cursor');
+  assert.equal(appName({ name: 'my_custom-agent' }), 'My Custom Agent');
+  assert.equal(appName({}), '');
+});
+
+test('the MCP server exits when its app closes stdin, even while it is still connecting at startup', { skip: process.platform === 'win32', timeout: 20000 }, async () => {
+  const { spawn } = await import('node:child_process');
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-exit-'));
+  // A bridge that never answers keeps the startup connect busy: the case that used to hang.
+  const child = spawn(process.execPath, [new URL('../bin/brisktab-mcp.mjs', import.meta.url).pathname], {
+    env: { ...process.env, BRISKTAB_HOME: home, BRISKTAB_PORT: '19991', BRISKTAB_IPC: path.join(home, 'never.sock') },
+    stdio: ['pipe', 'ignore', 'ignore'],
+  });
+  try {
+    child.stdin.end();
+    const code = await Promise.race([new Promise((r) => child.on('exit', r)), new Promise((r) => setTimeout(() => r('still running'), 8000))]);
+    assert.equal(code, 0);
+  } finally {
+    child.kill('SIGKILL');
+    await stopBridgeFor(home, 19991);
+    fs.rmSync(home, { recursive: true, force: true });
+  }
+});
+
+/** The startup connect may have started a bridge for a test's home, a moment later: stop it. */
+async function stopBridgeFor(home, port) {
+  for (let i = 0; i < 15; i++) {
+    try {
+      const st = await (await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(300) })).json();
+      if (String(st.ipcPath).startsWith(home)) return process.kill(st.pid, 'SIGTERM');
+    } catch {}
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
