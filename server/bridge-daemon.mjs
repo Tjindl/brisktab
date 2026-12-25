@@ -296,8 +296,10 @@ export class BridgeDaemon {
       }
     };
 
+    // A chunk can end inside a multibyte character: let Node's decoder hold it for the next one.
+    socket.setEncoding('utf8');
     socket.on('data', (chunk) => {
-      buf += chunk.toString('utf8');
+      buf += chunk;
       let idx;
       while ((idx = buf.indexOf('\n')) !== -1) {
         const line = buf.slice(0, idx).trim();

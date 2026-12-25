@@ -147,6 +147,10 @@ test('a store-style install connects through native messaging, with no token and
       assert.ok(up, 'upload returned');
       const size = await mcp.runTool('execute_js', { code: "return document.getElementById('f').files[0]?.size" });
       assert.equal(JSON.stringify(size).includes(String(2 * 1024 * 1024)), true, JSON.stringify(size));
+      // Non-English text through the native host, both ways, in chunks that split characters.
+      const unit = 'é中🙂ü日本語';
+      const text = await mcp.runTool('execute_js', { code: `const s = ${JSON.stringify(unit.repeat(20000))}; return s + s` });
+      assert.ok(text.value === unit.repeat(40000), 'non-English text arrived unchanged over native messaging');
     } finally {
       page.close();
     }

@@ -121,8 +121,10 @@ function connectDaemon() {
     writeToChrome({ type: 'native_connected', ts: Date.now() });
   });
 
+  // A chunk can end inside a multibyte character: let Node's decoder hold it for the next one.
+  sock.setEncoding('utf8');
   sock.on('data', (chunk) => {
-    ipcBuffer += chunk.toString('utf8');
+    ipcBuffer += chunk;
     let idx;
     while ((idx = ipcBuffer.indexOf('\n')) !== -1) {
       const line = ipcBuffer.slice(0, idx).trim();

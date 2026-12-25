@@ -115,6 +115,8 @@ export class BridgeIpcClient {
         this.socket = sock;
         this.buffer = '';
 
+        // A chunk can end inside a multibyte character: let Node's decoder hold it for the next one.
+        sock.setEncoding('utf8');
         sock.on('data', (chunk) => this._onData(chunk));
         sock.on('close', () => {
           this.socket = null;
@@ -148,7 +150,7 @@ export class BridgeIpcClient {
   }
 
   _onData(chunk) {
-    this.buffer += chunk.toString('utf8');
+    this.buffer += chunk;
     let idx;
     while ((idx = this.buffer.indexOf('\n')) !== -1) {
       const line = this.buffer.slice(0, idx).trim();
