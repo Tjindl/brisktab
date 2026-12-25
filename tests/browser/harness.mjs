@@ -269,10 +269,14 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
     async close() {
       await client.close().catch(() => {});
       cdp.close();
+      const exited = chrome.exitCode !== null || chrome.signalCode !== null ? null : new Promise((r) => chrome.once('exit', r));
       chrome.kill('SIGKILL');
       fixtures.close();
       await daemon.stop().catch(() => {});
-      fs.rmSync(tmp, { recursive: true, force: true });
+      // Chromium's helper processes can still be writing the profile for a moment after it dies
+      // (seen as ENOTEMPTY): wait for the exit, then let rmSync retry.
+      await Promise.race([exited, sleep(3000)]);
+      fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     },
   };
 }
