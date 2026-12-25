@@ -137,7 +137,18 @@ test('with no extension connected, the error tells the agent what the user shoul
   // After an extension was connected and left, say that instead.
   daemon.extensions.set('ext_a', { id: 'ext_a', transport: 'native', meta: {}, send: () => true });
   daemon._onExtensionGone('ext_a');
-  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), /Chrome disconnected from Brisktab \d+ s ago/);
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), (err) => {
+    assert.match(err.message, /Chrome disconnected from Brisktab \d+ s ago/);
+    // A worker Chrome stopped comes back within its 30 s alarm: retrying beats bothering the user.
+    assert.match(err.message, /usually reconnects by itself within 30 s: wait a few seconds and try again/);
+    return true;
+  });
+  daemon.extensionLostAt = Date.now() - 2 * 60000;
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), (err) => {
+    assert.doesNotMatch(err.message, /wait a few seconds/, 'minutes later, Chrome is likely closed');
+    assert.match(err.message, /Ask the user to open Chrome, then try again/);
+    return true;
+  });
 });
 
 test('requests too big for one native message go in parts; an extension that cannot join them gets a clear error', async () => {

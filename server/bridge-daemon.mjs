@@ -632,9 +632,16 @@ export class BridgeDaemon {
   _notConnectedMessage() {
     if (this.extensionLostAt) {
       const ago = Math.max(1, Math.round((Date.now() - this.extensionLostAt) / 1000));
+      // Chrome restarts a stopped extension worker by the next 30 s alarm (sooner on any tab
+      // event), so a recent drop is usually over by itself.
+      const next =
+        ago < 35
+          ? 'If Chrome is open, the extension usually reconnects by itself within 30 s: wait a few seconds and try again. If it still fails, ask the user to open Chrome. '
+          : 'Ask the user to open Chrome, then try again. ';
       return (
         `Chrome disconnected from Brisktab ${ago} s ago: Chrome was closed, or the Brisktab extension was turned off or is restarting. ` +
-        'Ask the user to open Chrome, then try again. If it doesn\'t reconnect, ask them to run npx brisktab doctor in a terminal.'
+        next +
+        "If it doesn't reconnect, ask them to run npx brisktab doctor in a terminal."
       );
     }
     return (
