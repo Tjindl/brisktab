@@ -233,3 +233,19 @@ test('config prints an MCP entry pointing at the installed bridge', { skip: proc
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
 });
+
+test('doctor ends with each problem and its fix, including why the bridge last failed to start', { skip: process.platform === 'win32' }, () => {
+  const m = fakeMachine();
+  try {
+    const setupScript = npxCopy(m.tmp);
+    assert.equal(m.run(setupScript, 'setup', '--agents', 'cursor', '--no-wait').status, 0);
+    fs.appendFileSync(path.join(m.home, '.brisktab', 'bridge.log'), '[brisktab-bridge] failed to start: port 1 is already in use by another program\n');
+    const r = m.run(setupScript, 'doctor');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Cursor\s+has access/);
+    assert.match(r.stdout, /! The bridge won't start: port 1 is already in use by another program/);
+    assert.doesNotMatch(r.stdout, /Everything is in place/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});

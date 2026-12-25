@@ -2,10 +2,27 @@
 
 ## Unreleased
 
+### Per-app access
+- **Turn one AI app off in the side panel.** Settings has an AI apps list with a switch for each app that has used Brisktab. A turned-off app's actions are refused with a message telling it to stop and tell you. The status line names the connected apps ("Connected to Claude Code"). Apps report their own names (MCP `clientInfo`), so this keeps your apps apart; it is not a lock against other programs.
+
+### Errors reach the agent
+- **Chrome disconnecting mid-action** fails the action at once with what happened, instead of after the 45 s timeout. Quitting Chrome is noticed right away too: a socket closed cleanly used to look connected until the heartbeat noticed, up to 65 s later.
+- **Pages that fail to load** are errors that say why (`net::ERR_NAME_NOT_RESOLVED`: the address doesn't exist, or there's no internet). Before, `navigate` reported success with Chrome's error page. `tab_create` reports `loadError`; a stopped or slow load comes back with a note.
+- **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type or an unknown option gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
+- **A page that stops responding** is reported after one wait, with what may cause it (a dialog such as an alert), instead of being retried for a second timeout.
+- **A bridge that won't start** says why (for example, another program on port 19229), to the agent, in the extension and in `doctor`, from `~/.brisktab/bridge.log`.
+- **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
+
+### Fixes
+- **Uploads over 1 MB work with native messaging.** Chrome caps a message from a native host at 1 MB, so big uploads were dropped and timed out after 45 s; the bridge now sends them in parts. An extension too old to join them gets a clear error.
+- **The native host no longer floods the computer with bridge starts.** When the bridge couldn't start, each failed attempt scheduled two more: about 400 starts in 8 seconds. It now retries with backoff, and exits with a message if Brisktab's files were removed.
+- The extension shows "Reconnecting" while the native host reconnects to a restarted bridge, instead of looking connected.
+
 ### Setup
 - **Choose which AI apps can use Chrome.** Setup lists the apps it found and you pick any of them (arrow keys, space, Enter); nothing is selected until you choose it. Before, one yes gave every app access.
 - **`npx brisktab agents`** changes that choice later, for example after installing a new AI app: it adds Brisktab to apps you select and removes it from apps you unselect. `--agents antigravity,cursor` (or `all`, `none`) does the same without asking.
 - **`npx brisktab config`** prints the MCP entry for an app setup doesn't know.
+- **`npx brisktab doctor`** ends with each problem it found and how to fix it, and shows why the bridge last failed to start.
 - **Simpler output.** One line per step, then setup waits for the extension and shows when it connects, and ends with the one thing left to do, naming the apps to restart. Colour only in a terminal, and none with `NO_COLOR`.
 
 ## 1.6.0

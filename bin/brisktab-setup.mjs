@@ -28,11 +28,18 @@ import path from 'node:path';
 import http from 'node:http';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { ensureBridgeConfig, getBridgeConfigPath, getConfigDir, NATIVE_HOST_NAME } from '../server/protocol.mjs';
+import {
+  ensureBridgeConfig,
+  getBridgeConfigPath,
+  getConfigDir,
+  lastBridgeError,
+  NATIVE_HOST_NAME,
+  STORE_EXTENSION_ID,
+  STORE_URL,
+} from '../server/protocol.mjs';
 import { colors, checklist, waitFor, listNames } from './lib/ui.mjs';
 
-export const STORE_EXTENSION_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
-export const STORE_URL = `https://chromewebstore.google.com/detail/brisktab/${STORE_EXTENSION_ID}`;
+export { STORE_EXTENSION_ID, STORE_URL };
 
 const SOURCE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PKG = JSON.parse(fs.readFileSync(path.join(SOURCE_ROOT, 'package.json'), 'utf8'));
@@ -540,35 +547,55 @@ async function runConfig() {
 }
 
 async function runDoctor(args) {
+  const c = colors();
   const cfg = ensureBridgeConfig();
   const health = await checkDaemonHealth(cfg.wsPort);
   const browsers = registeredBrowsers();
+  const status = health.data || {};
+  const exts = status.extensions || [];
+  const apps = [...new Set((status.sessions || []).map((s) => s.name).filter(Boolean))];
+  const problems = []; // [what's wrong, how to fix it]
+
   const lines = [
     ['Node.js', process.version],
     ['Brisktab', `${PKG.version} (${tilde(RUNNING_FROM_PACKAGE_CACHE && fs.existsSync(appDir()) ? appDir() : SOURCE_ROOT)})`],
     ['Config', tilde(getBridgeConfigPath())],
     ['Bridge address', `ws://${cfg.wsHost}:${cfg.wsPort}`],
-    [
-      'Bridge',
-      health.running
-        ? `running ${health.data?.appVersion || '(older version)'}, ${health.data?.connectedExtensionCount ?? '?'} browser(s) connected, ${health.data?.activeSessions ?? '?'} agent session(s)`
-        : 'stopped (your agent, or Chrome, starts it when needed)',
-    ],
-    ['Native messaging', browsers.length ? `registered for ${browsers.join(', ')}` : 'not registered (run setup, or connect with the token)'],
   ];
-  for (const c of agentClients(args.forcePlugin).filter((c) => c.found())) {
-    let added = false;
-    try {
-      added = c.isAdded();
-    } catch {
-      // treat unreadable settings as not added
-    }
-    lines.push([c.name, added ? 'has access' : 'no access (npx brisktab agents)']);
+  if (health.running) {
+    const sessions = status.activeSessions ?? 0;
+    lines.push(['Bridge', `running ${status.appVersion || '(older version)'}, ${sessions} app session${sessions === 1 ? '' : 's'}${apps.length ? ` (${listNames(apps)})` : ''}`]);
+    if (status.appVersion !== PKG.version) problems.push([`The running bridge is ${status.appVersion || 'an older version'}, not ${PKG.version}`, 'npx brisktab setup']);
+  } else {
+    const why = lastBridgeError();
+    lines.push(['Bridge', why ? 'stopped, and its last start failed (below)' : 'stopped (an AI app, or Chrome, starts it when needed)']);
+    if (why) problems.push([`The bridge won't start: ${why}`, '']);
   }
+  if (exts.length) {
+    for (const e of exts) {
+      lines.push(['Extension', `${e.meta?.browserName || 'Chrome'}${e.meta?.version ? `, extension ${e.meta.version}` : ''}, over ${e.transport === 'native' ? 'native messaging' : 'the token'}`]);
+    }
+  } else {
+    lines.push(['Extension', health.running ? 'not connected' : 'not connected (the bridge is stopped)']);
+    if (health.running) problems.push(["The extension isn't connected", `open Chrome and check Brisktab is added and turned on: ${STORE_URL}`]);
+  }
+  lines.push(['Native messaging', browsers.length ? `registered for ${browsers.join(', ')}` : 'not registered']);
+  if (!browsers.length && process.platform !== 'win32') problems.push(["Chrome can't start the bridge for the extension", 'npx brisktab setup']);
+
+  let withAccess = 0;
+  for (const cl of agentClients(args.forcePlugin).filter((cl) => cl.found())) {
+    const added = hasAccess(cl);
+    if (added) withAccess++;
+    lines.push([cl.name, added ? 'has access' : 'no access']);
+  }
+  if (withAccess === 0) problems.push(['No AI app has access', 'npx brisktab agents']);
+
   const width = Math.max(...lines.map((l) => l[0].length));
-  console.log('\nBrisktab doctor\n');
-  for (const [k, v] of lines) console.log(`  ${k.padEnd(width)}  ${v}`);
+  console.log(`\n  ${c.bold('Brisktab doctor')}\n`);
+  for (const [k, v] of lines) console.log(`  ${c.dim(k.padEnd(width))}  ${v}`);
   console.log('');
+  if (!problems.length) console.log(`  ${c.green('✓')} Everything is in place.\n`);
+  for (const [what, fix] of problems) console.log(`  ${c.yellow('!')} ${what}${fix ? `\n    ${c.dim('Fix:')} ${fix}` : ''}\n`);
 }
 
 async function runUninstall(args) {
