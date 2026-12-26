@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { getIpcPath } from '../server/protocol.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const home = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-smoke-'));
@@ -39,14 +40,31 @@ async function stopBridge() {
     req.on('error', () => resolve('{}'));
     req.on('timeout', () => req.destroy());
   });
+  let s = {};
   try {
-    const s = JSON.parse(st);
-    if (s.pid && String(s.ipcPath || '').includes(path.basename(home))) process.kill(s.pid);
+    s = JSON.parse(st);
   } catch {}
+  // Only this test's bridge. On Windows it listens on a named pipe whose name doesn't show the
+  // folder, so compare with the address the bridge works out for this home.
+  if (!s.pid || s.ipcPath !== getIpcPath(path.join(home, '.brisktab'))) return;
+  try {
+    process.kill(s.pid);
+  } catch {
+    return;
+  }
+  // Windows can't delete a folder while the bridge still has its log open: wait for it to exit.
+  for (let i = 0; i < 50; i++) {
+    try {
+      process.kill(s.pid, 0);
+    } catch {
+      return;
+    }
+    await new Promise((r) => setTimeout(r, 100));
+  }
 }
 
 function cleanup() {
-  fs.rmSync(home, { recursive: true, force: true });
+  fs.rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
 }
 
 console.log(`Node ${process.version} on ${process.platform}`);

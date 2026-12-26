@@ -20,19 +20,20 @@ export function getBridgeConfigPath() {
   return path.join(getConfigDir(), 'bridge.json');
 }
 
-export function getIpcPath() {
+/** Where the bridge for configDir (default: this user's) listens. */
+export function getIpcPath(configDir = getConfigDir()) {
   if (process.env.BRISKTAB_IPC) {
     return process.env.BRISKTAB_IPC;
   }
   if (process.platform === 'win32') {
     const hash = crypto
       .createHash('sha1')
-      .update(getConfigDir())
+      .update(configDir)
       .digest('hex')
       .slice(0, 12);
     return `\\\\.\\pipe\\brisktab-${hash}`;
   }
-  return path.join(getConfigDir(), 'bridge.sock');
+  return path.join(configDir, 'bridge.sock');
 }
 
 export function ensureBridgeConfig() {
