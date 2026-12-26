@@ -479,20 +479,47 @@ function checkDaemonHealth(port) {
   });
 }
 
-/** Stop a running bridge. Its clients (agents, Chrome's host) start a fresh one on their own. */
-function stopDaemon(health) {
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** Wait until check() is true, for up to ms. */
+async function pollUntil(check, ms) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(200)) if (await check()) return true;
+  return false;
+}
+
+/**
+ * Stop a running bridge, and return once it has. Its clients (agents, Chrome's host) start a
+ * fresh one on their own.
+ */
+async function stopDaemon(health) {
   const pid = health.data?.pid;
   if (!Number.isInteger(pid) || process.platform === 'win32') return false;
   // /health is unauthenticated, so make sure the pid really is a Brisktab bridge before
   // signalling it.
   const ps = spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' });
   if (ps.status !== 0 || !ps.stdout.includes('bridge-daemon.mjs')) return false;
+  const running = () => {
+    try {
+      process.kill(pid, 0);
+      return true;
+    } catch (err) {
+      return err.code === 'EPERM';
+    }
+  };
   try {
     process.kill(pid, 'SIGTERM');
-    return true;
   } catch {
     return false;
   }
+  // A bridge from 1.7.1 or older never finishes stopping while Chrome is open (it waits for
+  // Chrome's connection to end), and it keeps Chrome to itself meanwhile: end it.
+  if (await pollUntil(() => !running(), 2000)) return true;
+  try {
+    process.kill(pid, 'SIGKILL');
+  } catch {
+    // it stopped just now
+  }
+  return pollUntil(() => !running(), 2000);
 }
 
 // ---------------------------------------------------------------------------
@@ -515,10 +542,14 @@ async function runSetup(args) {
   else console.log(`  ${c.yellow('–')} ${process.platform === 'win32' ? 'On Windows the extension connects with a token (below)' : 'No Chromium browser found; the extension connects with a token (below)'}`);
 
   const health = await checkDaemonHealth(cfg.wsPort);
+  let restarted = false;
   if (health.running && health.data?.appVersion !== PKG.version) {
-    if (stopDaemon(health)) console.log(`  ${c.green('✓')} Restarted the bridge on ${PKG.version}`);
+    restarted = await stopDaemon(health);
+    if (restarted) console.log(`  ${c.green('✓')} Restarted the bridge on ${PKG.version}`);
     else console.log(`  ${c.yellow('!')} A bridge from an older version is still running. Restart your computer to load ${PKG.version}.`);
   }
+  // Chrome's native host reaches the new bridge by itself, a second or two after the old one goes.
+  const chromeWasConnected = restarted && health.data?.connectedExtensionCount > 0;
   console.log('');
 
   // Which AI apps get access.
@@ -554,6 +585,12 @@ async function runSetup(args) {
   } else if (await extensionConnected(cfg.wsPort)) {
     connected = true;
     console.log(`  ${c.green('✓')} Extension connected`);
+  } else if (chromeWasConnected && args.wait && (await pollUntil(() => extensionConnected(cfg.wsPort), 10000))) {
+    connected = true;
+    console.log(`  ${c.green('✓')} Extension connected`);
+  } else if (chromeWasConnected) {
+    // It was connected to the old bridge a moment ago, so it is added: don't send them to the store.
+    console.log(`  ${c.yellow('–')} Chrome reconnects to the new bridge by itself. To check: ${c.bold('npx brisktab doctor')}`);
   } else if (interactive && args.wait) {
     const outcome = await waitFor({
       label: 'Waiting for the Brisktab extension…',
@@ -571,8 +608,9 @@ async function runSetup(args) {
   const restart = needRestart(changed.filter((n) => withAccess.includes(n)));
   const ask = '"List my open Chrome tabs."';
   console.log('');
-  const lead = connected ? `${c.bold("You're set.")} ` : `${c.bold('Once the extension is added,')} `;
-  const cap = (s) => (connected ? s[0].toUpperCase() + s.slice(1) : s);
+  const added = connected || chromeWasConnected;
+  const lead = added ? `${c.bold("You're set.")} ` : `${c.bold('Once the extension is added,')} `;
+  const cap = (s) => (added ? s[0].toUpperCase() + s.slice(1) : s);
   if (restart.length) console.log(`  ${lead}${cap('restart')} ${restartIfOpen(restart)}, then ask: ${ask}`);
   else if (withAccess.length) console.log(`  ${lead}${cap('ask')} ${listNames(withAccess)}: ${ask}`);
   console.log('');
@@ -706,7 +744,7 @@ async function runUninstall(args) {
   const cfg = ensureBridgeConfig();
   const done = [];
   const health = await checkDaemonHealth(cfg.wsPort);
-  if (health.running && stopDaemon(health)) done.push('Stopped the bridge');
+  if (health.running && (await stopDaemon(health))) done.push('Stopped the bridge');
 
   for (const t of getNativeMessagingDirs()) {
     const f = path.join(t.dir, `${NATIVE_HOST_NAME}.json`);

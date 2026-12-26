@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { NativeMessageDecoder, encodeNativeMessage } from '../server/native-framing.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORE_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
@@ -43,7 +44,7 @@ function fakeMachine() {
   delete env.BRISKTAB_TOKEN;
   delete env.BRISKTAB_IPC;
   const run = (script, ...args) => spawnSync(process.execPath, [script, ...args], { env, encoding: 'utf8' });
-  return { tmp, home, bin, claudeLog, chromeProfile, run };
+  return { tmp, home, bin, claudeLog, chromeProfile, env, run };
 }
 
 /** What npx does: unpack the package into a cache folder and run it from there. */
@@ -414,6 +415,102 @@ test("with no usable Node, Chrome's launcher answers with a native message the e
     assert.equal(got[0].type, 'host_error');
     assert.match(got[0].message, /can't find Node\.js 18 or newer .*npx brisktab setup/);
   } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** The fake machine's bridge status, or null when none answers. */
+async function fakeHealth() {
+  try {
+    const res = await fetch('http://127.0.0.1:19977/health', { signal: AbortSignal.timeout(500) });
+    return await res.json();
+  } catch {
+    return null;
+  }
+}
+
+async function until(check, label, ms = 10000) {
+  for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) if (await check()) return;
+  assert.fail(`timed out waiting for ${label}`);
+}
+
+/** Run a command of the installed package the way a terminal-less shell would, without blocking. */
+function runAsync(m, script, ...args) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [script, ...args], { env: m.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
+    let stderr = '';
+    child.stdout.on('data', (d) => (stdout += d));
+    child.stderr.on('data', (d) => (stderr += d));
+    child.on('close', (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+/**
+ * Chrome with the extension: Chrome starts the installed native host, and the extension says
+ * hello each time the host reaches a bridge.
+ */
+function fakeChrome(m, meta) {
+  const host = spawn(process.execPath, [path.join(m.home, '.brisktab', 'app', 'bin', 'brisktab-native-host.mjs')], {
+    env: m.env,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  });
+  const decoder = new NativeMessageDecoder((msg) => {
+    if (msg?.type === 'native_connected') host.stdin.write(encodeNativeMessage({ type: 'hello', meta }));
+  });
+  host.stdout.on('data', (chunk) => decoder.push(chunk));
+  return host;
+}
+
+/** Stop whatever bridge the fake machine left running. */
+async function stopFakeBridge(m) {
+  const h = await fakeHealth();
+  if (Number.isInteger(h?.pid) && String(h.ipcPath).startsWith(m.home)) process.kill(h.pid, 'SIGKILL');
+}
+
+test('an update replaces a bridge that hangs on stopping, and Chrome reconnects to the new one by itself', { skip: process.platform === 'win32', timeout: 60000 }, async () => {
+  const m = fakeMachine();
+  let old, chrome;
+  try {
+    const setupScript = npxCopy(m.tmp);
+    assert.equal(m.run(setupScript, 'setup', '--agents', 'cursor', '--no-wait').status, 0);
+    const { ipcPath } = JSON.parse(fs.readFileSync(path.join(m.home, '.brisktab', 'bridge.json'), 'utf8'));
+    // What 1.7.1 and older do on SIGTERM: stop listening, then wait for every connection to end.
+    // Chrome's never does, so the old bridge stays, holding Chrome, while agents reach the new one.
+    const oldBridge = path.join(m.tmp, 'old', 'server', 'bridge-daemon.mjs');
+    fs.mkdirSync(path.dirname(oldBridge), { recursive: true });
+    fs.writeFileSync(
+      oldBridge,
+      `import net from 'node:net';
+import http from 'node:http';
+const conns = new Set();
+const ipc = net.createServer((s) => { conns.add(s); s.on('close', () => conns.delete(s)); s.resume(); }).listen(${JSON.stringify(ipcPath)});
+const web = http.createServer((q, r) => r.end(JSON.stringify({ ok: true, appVersion: '1.6.0', pid: process.pid, ipcPath: ${JSON.stringify(ipcPath)}, connectedExtensionCount: conns.size, extensions: [], activeSessions: 0 }))).listen(19977, '127.0.0.1');
+process.on('SIGTERM', () => { ipc.close(); web.close(); });
+`
+    );
+    old = spawn(process.execPath, [oldBridge], { env: m.env, stdio: 'ignore' });
+    const oldGone = new Promise((r) => old.once('exit', r));
+    await until(async () => (await fakeHealth())?.appVersion === '1.6.0', 'the old bridge');
+    chrome = fakeChrome(m, { browserName: 'Google Chrome', version: VERSION });
+    await until(async () => (await fakeHealth())?.connectedExtensionCount === 1, 'Chrome to reach the old bridge');
+
+    const r = await runAsync(m, setupScript, 'setup', '--agents', 'cursor');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, new RegExp(`Restarted the bridge on ${VERSION.replace(/\./g, '\\.')}`));
+    assert.equal(await Promise.race([oldGone.then(() => 'gone'), sleep(500).then(() => 'still running')]), 'gone', 'the old bridge was left running');
+    assert.match(r.stdout, /Extension connected/, r.stdout);
+    assert.doesNotMatch(r.stdout, /Add the extension/);
+    const h = await fakeHealth();
+    assert.equal(h?.appVersion, VERSION);
+    assert.ok(h.connectedExtensionCount >= 1, 'Chrome is connected to the new bridge');
+  } finally {
+    chrome?.kill();
+    old?.kill('SIGKILL');
+    await stopFakeBridge(m);
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
 });
