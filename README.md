@@ -72,7 +72,7 @@ You need Node.js 18 or newer and a Chromium browser (Chrome, Edge, Brave, Arc or
    npx brisktab setup
    ```
    It installs the bridge in `~/.brisktab`, registers native messaging so the extension connects by itself (no token, no Chrome restart), and asks which AI apps it found can use Chrome: Antigravity (as a plugin with agent rules and the `chrome-autopilot` skill), Claude Code, Cursor, Claude Desktop, Windsurf and Gemini CLI. Then it waits until the extension connects.
-3. **Restart your agent** and ask it: "List my open Chrome tabs."
+3. **Ask your agent:** "List my open Chrome tabs." If the app was open during setup, restart it first; Cursor picks Brisktab up by itself.
 
 `npx brisktab agents` changes which apps have access (run it again after installing a new one); `npx brisktab config` prints the MCP entry for any other app; `--agents antigravity,cursor` (or `all`, `none`) answers without asking; `npx brisktab doctor` checks everything; `npx brisktab@latest setup` updates the bridge (the extension updates itself); `npx brisktab uninstall` removes everything setup added. On Windows, native messaging isn't set up automatically yet: paste the token setup prints into the extension's popup.
 

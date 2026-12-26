@@ -102,8 +102,8 @@
     <p>This shows the same list with the apps that have access already selected. Select or unselect apps and press Enter: setup adds Brisktab to the apps you selected and removes it from the ones you unselected. Run it again whenever you install a new AI app. Restart the apps it names, since a running app keeps the tools it started with.</p>
     <p>To pause one app without the terminal, open the side panel's settings: under <b>AI apps</b>, each app that has used Brisktab has a switch. Turn one off and its next action is refused, and the app is told you turned it off, so it tells you instead of retrying. Apps report their own names, so the switches keep your apps apart; they don't lock out other programs on your computer.</p>
 
-    <h3 id="agent">3. Restart your agent and try it</h3>
-    <p>Restart your agent so it loads Brisktab, then ask it: <b>“List my open Chrome tabs.”</b> The popup changes to "Connected to your agent" and the answer lists your tabs.</p>
+    <h3 id="agent">3. Try it in your agent</h3>
+    <p>If your agent was open during setup, restart it so it loads Brisktab; Cursor picks it up by itself. Then ask it: <b>“List my open Chrome tabs.”</b> The popup changes to "Connected to your agent" and the answer lists your tabs.</p>
     <p>For Antigravity, setup installs a plugin in <code>~/.gemini/config/plugins/brisktab</code>. It holds the MCP server, rules that teach the agent to use Brisktab well, and a browser-automation skill.</p>
     <p><b>An app setup doesn't know:</b> run <code>npx brisktab config</code>. It prints the entry to add to that app's MCP settings, naming Node and the bridge by full path, like this:</p>
 <pre><code>{
@@ -238,7 +238,7 @@
     <h3>“The bridge rejected this token. Copy it again from ~/.brisktab/bridge.json”</h3>
     <p>The token in the extension doesn't match the bridge's. Copy <code>token</code> from that file, then paste it in the popup or in settings under <b>Connection</b>. Running <code>npx brisktab setup</code> again keeps your existing token.</p>
     <h3>The agent doesn't have the Brisktab tools, or has old ones</h3>
-    <p>Restart your agent, or its MCP servers. Clients load the tool list when the server starts, so a running agent won't see a new install or update.</p>
+    <p>Restart your agent, or its MCP servers. Most apps load the tool list only when they start, so a running agent won't see a new install or an update (Cursor does pick up a new install by itself).</p>
     <h3>The agent says you didn't approve an action</h3>
     <p>An ask timed out after 25 seconds. Open the side panel so you see the next one, or choose a mode that asks less often.</p>
     <h3>“Brisktab's bridge won't start: …”</h3>
