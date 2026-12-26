@@ -244,7 +244,9 @@ test('--agents gives exactly the named apps access', { skip: process.platform ==
     assert.ok(!fs.existsSync(path.join(m.home, '.gemini', 'config', 'plugins', 'brisktab')), 'Antigravity not chosen');
     assert.doesNotMatch(fs.existsSync(m.claudeLog) ? fs.readFileSync(m.claudeLog, 'utf8') : '', /mcp add/);
     assert.match(r.stdout, /Cursor can now use Chrome/);
-    assert.match(r.stdout, /Once the extension is added, restart Cursor, then ask/);
+    // An open Cursor loads a newly added server by itself (checked with Cursor 2.6), so: no restart.
+    assert.match(r.stdout, /Once the extension is added, ask Cursor: "List my open Chrome tabs\."/);
+    assert.doesNotMatch(r.stdout, /restart/i);
     assert.doesNotMatch(r.stdout, /\x1b\[/, 'no colour codes when not writing to a terminal');
 
     // Later: swap Cursor for Antigravity.
@@ -254,7 +256,14 @@ test('--agents gives exactly the named apps access', { skip: process.platform ==
     assert.equal(JSON.parse(fs.readFileSync(path.join(m.home, '.cursor', 'mcp.json'), 'utf8')).mcpServers.brisktab, undefined);
     assert.match(a.stdout, /Antigravity can now use Chrome/);
     assert.match(a.stdout, /Cursor no longer has access/);
-    assert.match(a.stdout, /Restart Antigravity and Cursor/);
+    // Antigravity only loads it on start (checked with 2.42); Cursor drops it by itself.
+    assert.match(a.stdout, /Restart Antigravity if it's open, so the change takes effect\./);
+    assert.doesNotMatch(a.stdout, /Restart[^\n]*Cursor/);
+
+    // Setup names the restart the same way.
+    m.run(setupScript, 'agents', '--agents', 'none');
+    const s = m.run(setupScript, 'setup', '--agents', 'antigravity,cursor');
+    assert.match(s.stdout, /restart Antigravity if it's open, then ask: "List my open Chrome tabs\."/);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }

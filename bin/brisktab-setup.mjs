@@ -268,6 +268,14 @@ function onPath(cmd) {
   return null;
 }
 
+// Apps that load (and drop) Brisktab by themselves when setup changes their settings while they're
+// open, so they need no restart. Checked by running each with a throwaway home and watching for the
+// Brisktab process: Cursor 2.6 starts it within seconds; Antigravity 2.42 only on its next start.
+// Apps nobody has checked stay off the list, so they're still told to restart.
+const LOADS_CHANGES_LIVE = new Set(['Cursor']);
+const needRestart = (names) => names.filter((n) => !LOADS_CHANGES_LIVE.has(n));
+const restartIfOpen = (names) => `${listNames(names)} if ${names.length === 1 ? "it's" : "they're"} open`;
+
 function jsonClient(name, configFile, detectPath) {
   return {
     name,
@@ -560,12 +568,12 @@ async function runSetup(args) {
   }
 
   // What to do next, in one line.
-  const restart = changed.filter((n) => withAccess.includes(n));
+  const restart = needRestart(changed.filter((n) => withAccess.includes(n)));
   const ask = '"List my open Chrome tabs."';
   console.log('');
   const lead = connected ? `${c.bold("You're set.")} ` : `${c.bold('Once the extension is added,')} `;
   const cap = (s) => (connected ? s[0].toUpperCase() + s.slice(1) : s);
-  if (restart.length) console.log(`  ${lead}${cap('restart')} ${listNames(restart)}, then ask: ${ask}`);
+  if (restart.length) console.log(`  ${lead}${cap('restart')} ${restartIfOpen(restart)}, then ask: ${ask}`);
   else if (withAccess.length) console.log(`  ${lead}${cap('ask')} ${listNames(withAccess)}: ${ask}`);
   console.log('');
   console.log(c.dim(`  Change which apps have access   npx brisktab agents`));
@@ -604,7 +612,8 @@ async function runAgents(args) {
     return;
   }
   printAgentResult(c, { ...r, kept: [] });
-  if (changed.length) console.log(`\n  Restart ${listNames(changed)} for this to take effect.`);
+  const restart = needRestart(changed);
+  if (restart.length) console.log(`\n  Restart ${restartIfOpen(restart)}, so the change takes effect.`);
   console.log('');
 }
 
