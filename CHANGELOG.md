@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.0
 
 ### Per-app access
 - **Turn one AI app off in the side panel.** Settings has an AI apps list with a switch for each app that has used Brisktab. A turned-off app's actions are refused with a message telling it to stop and tell you. The status line names the connected apps ("Connected to Claude Code"). Apps report their own names (MCP `clientInfo`), so this keeps your apps apart; it is not a lock against other programs.
