@@ -700,6 +700,18 @@ async function runDoctor(args) {
     for (const e of exts) {
       lines.push(['Extension', `${e.meta?.browserName || 'Chrome'}${e.meta?.version ? `, extension ${e.meta.version}` : ''}, over ${e.transport === 'native' ? 'native messaging' : 'the token'}`]);
     }
+    // Each release ships the extension and this package at the same version.
+    for (const v of new Set(exts.map((e) => e.meta?.version).filter(Boolean))) {
+      const order = compareVersions(v, PKG.version);
+      if (order < 0) {
+        problems.push([
+          `The Chrome extension is ${v}, older than Brisktab ${PKG.version}`,
+          'quit Chrome and open it again, or open chrome://extensions, turn on Developer mode and click Update. The Web Store can take a day to offer a new release',
+        ]);
+      } else if (order > 0) {
+        problems.push([`Brisktab ${PKG.version} is older than the Chrome extension (${v})`, 'npx brisktab@latest setup']);
+      }
+    }
   } else {
     lines.push(['Extension', health.running ? 'not connected' : 'not connected (the bridge is stopped)']);
     if (health.running) problems.push(["The extension isn't connected", `open Chrome and check Brisktab is added and turned on: ${STORE_URL}`]);
@@ -766,6 +778,16 @@ async function runUninstall(args) {
   console.log('\nBrisktab uninstalled\n');
   for (const d of done) console.log(`  ✓ ${d}`);
   console.log('\nTo finish, remove the extension: right-click its toolbar icon and choose "Remove from Chrome".\n');
+}
+
+/** -1, 0 or 1, comparing versions such as 1.7.1 and 1.10.0 part by part. */
+function compareVersions(a, b) {
+  const x = String(a).split('.').map((n) => parseInt(n, 10) || 0);
+  const y = String(b).split('.').map((n) => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) {
+    if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) < (y[i] || 0) ? -1 : 1;
+  }
+  return 0;
 }
 
 // The launchers setup writes skip a Node older than this (see writeLauncher), as package.json says.

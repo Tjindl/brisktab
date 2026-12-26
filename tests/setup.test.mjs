@@ -514,3 +514,26 @@ process.on('SIGTERM', () => { ipc.close(); web.close(); });
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
 });
+
+test('doctor says when the Chrome extension is older than Brisktab, and how to update it', { skip: process.platform === 'win32', timeout: 30000 }, async () => {
+  const m = fakeMachine();
+  let chrome;
+  try {
+    const setupScript = npxCopy(m.tmp);
+    assert.equal(m.run(setupScript, 'setup', '--agents', 'cursor', '--no-wait').status, 0);
+    // The native host starts the bridge, as it does when Chrome opens.
+    chrome = fakeChrome(m, { browserName: 'Google Chrome', version: '1.4.0' });
+    await until(async () => (await fakeHealth())?.extensions?.some((e) => e.meta?.version === '1.4.0'), 'the extension');
+
+    const r = await runAsync(m, setupScript, 'doctor');
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /Google Chrome, extension 1\.4\.0/);
+    assert.match(r.stdout, new RegExp(`! The Chrome extension is 1\\.4\\.0, older than Brisktab ${VERSION.replace(/\./g, '\\.')}`));
+    assert.match(r.stdout, /chrome:\/\/extensions/);
+    assert.doesNotMatch(r.stdout, /Everything is in place/);
+  } finally {
+    chrome?.kill();
+    await stopFakeBridge(m);
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
