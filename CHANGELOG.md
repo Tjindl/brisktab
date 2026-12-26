@@ -27,6 +27,7 @@
 - **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
 
 ### Fixes
+- **The bridge starts on Windows, and from a home folder with a space in its name.** It exited at once without a word when its path held a space, a symlink or backslashes, so every tool call failed with "Brisktab's bridge didn't start within 5 seconds".
 - **Non-English text is no longer corrupted in large results and arguments.** The bridge, the MCP server and Chrome's native host decoded each chunk of a socket on its own, so a character split between two chunks became two `�`: 264 of them in a 480,000-character result of accented, Chinese and Japanese text, and 175 in long typed or scripted text.
 - **`execute_js` works on sites whose Content-Security-Policy forbids `eval`** (GitHub, Google, many banks and web apps), by running the code through Chrome's debugger there. Before, it failed with a CSP error.
 - **Updating Node.js no longer breaks Brisktab.** Setup recorded the path of the Node it ran with, which for nvm includes the version, so after an update every app's Brisktab failed without a word. Apps and Chrome now run launchers in `~/.brisktab` that find Node 18 or newer again (PATH, Homebrew, Volta, fnm, nvm), and say so if there's none. `doctor` notices a moved Node.
