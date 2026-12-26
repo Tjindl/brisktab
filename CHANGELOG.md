@@ -21,6 +21,7 @@
 - **Wrong arguments** are caught before anything runs: a missing or misspelled argument, a wrong type, an unknown option or a list of the wrong length (`screenshot`'s `region` needs 4 numbers; `batch_actions` takes up to 25 steps) gets one message naming each problem. Clear cases are converted instead ("5" for a number, "LOAD" for "load").
 - **A page that stops responding** is reported after one wait, with what may cause it (a dialog such as an alert), instead of being retried for a second timeout.
 - **A moment's drop is told apart from a closed Chrome.** When Chrome restarts Brisktab's background worker, the extension comes back within 30 s by itself; calls in that gap now tell the agent to retry in a few seconds rather than to ask you to open Chrome.
+- **A tool the extension is too old for says so.** The Chrome Web Store reviews each extension version, so the extension can lag `npx brisktab`. A newer tool such as `handle_dialog` used to fail as "Unknown tool"; now the agent hears that the extension needs updating, which version Chrome has, and how to update it.
 - **With Chrome closed, calls fail in about a second** instead of 6. The bridge still waits up to 6 s when Chrome may be about to reconnect: just after the bridge starts, and for a minute after Chrome drops.
 - **A bridge that won't start** says why (for example, another program on port 19229), to the agent, in the extension and in `doctor`, from `~/.brisktab/bridge.log`.
 - **Refusals tell the agent what to do:** paused, blocked site, denied or unanswered approval, turned-off app.
@@ -43,6 +44,8 @@
 - **`npx brisktab doctor`** ends with each problem it found and how to fix it, and shows why the bridge last failed to start.
 - **Updating brings every app's entry up to date.** Run without a terminal (by an agent, say), `npx brisktab setup` kept the apps' 1.6.0 entries, which name a fixed Node path, so the Node.js fix above didn't reach them. It now keeps who has access and refreshes their entries (`--no-agents` still leaves apps alone). `doctor` flags an app whose entry names a Node that's gone.
 - **A damaged `~/.brisktab/bridge.json` is repaired.** A port that isn't a number from 1 to 65535 made the bridge listen on a file named after it, where Chrome can't reach it, and a short or non-text token was used as is. Both are now replaced.
+- **`npx brisktab --help`** lists the commands and options (it was an "Unknown option" error), and `--version` prints the version.
+- **Setup stops on a Node.js older than 18** with the version it found and where to get a current one. Before, it showed every step as done, and apps then couldn't start Brisktab.
 - **Settings files are never mangled.** An app's settings whose `mcpServers` isn't a set of named servers is left alone with a reason (it was turned into numbered keys), and a file setup can't write says so plainly instead of `EACCES`.
 - **Simpler output.** One line per step, then setup waits for the extension and shows when it connects, and ends with the one thing left to do, naming the apps to restart. Colour only in a terminal, and none with `NO_COLOR`.
 
