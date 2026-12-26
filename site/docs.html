@@ -169,7 +169,7 @@
     <p>Blocked sites and the Stop button apply in every mode. History searches always ask (see <a href="#data">Browser data</a>).</p>
 
     <h3 id="sites">Trusted and blocked sites</h3>
-    <p>Add sites in settings. The agent can't act on a blocked site at all, though it can still navigate away from one. Patterns:</p>
+    <p>Add sites in settings. The agent can't open, read or act on a blocked site, including through a link or a redirect. If you have one open yourself, the agent sees its address in the tab list but not its title or content, and can still close that tab or send it to another site. Patterns:</p>
     <table>
       <thead><tr><th>Pattern</th><th>Matches</th></tr></thead>
       <tbody>
@@ -225,7 +225,7 @@
     <ul>
       <li><b>Local only.</b> The extension talks only to the bridge on your computer. The bridge listens only on <code>127.0.0.1</code> and requires your token. Brisktab has no servers, accounts or analytics.</li>
       <li><b>Your agent sees what it reads.</b> Page content goes to the agent you connected, which may send it to its AI model provider under its own policy.</li>
-      <li><b>Passwords are masked</b> in page reads, searches and text extraction. <code>execute_js</code> runs the agent's own JavaScript in the page, as DevTools does, and can read anything the page can. The two stricter modes ask before any script runs.</li>
+      <li><b>Passwords, one-time codes and card details are masked</b> in page reads, searches and text extraction, and in the activity log. Codes and card fields are recognized by the standard <code>autocomplete</code> labels sites put on them, so a field without one is not masked. <code>execute_js</code> runs the agent's own JavaScript in the page, as DevTools does, and can read anything the page can. The two stricter modes ask before any script runs.</li>
       <li><b>No background access.</b> Brisktab adds nothing to pages until the agent acts on that tab.</li>
     </ul>
     <p>Read the full <a href="privacy.html">privacy policy</a>.</p>
@@ -239,6 +239,8 @@
     <p>The token in the extension doesn't match the bridge's. Copy <code>token</code> from that file, then paste it in the popup or in settings under <b>Connection</b>. Running <code>npx brisktab setup</code> again keeps your existing token.</p>
     <h3>The agent doesn't have the Brisktab tools, or has old ones</h3>
     <p>Restart your agent, or its MCP servers. Most apps load the tool list only when they start, so a running agent won't see a new install or an update (Cursor does pick up a new install by itself).</p>
+    <h3>“… needs a newer Brisktab extension”</h3>
+    <p>The bridge is newer than the extension, which can happen for a few days while the Chrome Web Store reviews a new version. To check for the update, open <code>chrome://extensions</code>, turn on <b>Developer mode</b> and click <b>Update</b>. Everything else keeps working until then.</p>
     <h3>The agent says you didn't approve an action</h3>
     <p>An ask timed out after 25 seconds. Open the side panel so you see the next one, or choose a mode that asks less often.</p>
     <h3>“Brisktab's bridge won't start: …”</h3>
@@ -252,7 +254,7 @@
     <h3>“Node.js moved” in doctor, or “Brisktab can't find Node.js 18 or newer”</h3>
     <p>Brisktab runs on the Node.js that setup found. After you update or move Node (for example with nvm), Brisktab looks for another Node 18 or newer and uses it; run <code>npx brisktab setup</code> again to record the new one. If there's none, install Node.js, then run setup.</p>
     <h3>Chrome shows “started debugging this browser”</h3>
-    <p>That bar means an action used <code>trusted: true</code>, or the agent sent a DevTools command. Trusted input detaches 4 seconds after the last action. A session opened with <code>cdp_command</code> stays attached until the agent detaches it, or you click <b>Detach debugger</b> in settings under Troubleshooting.</p>
+    <p>That bar means Brisktab is using Chrome's debugger on the tab. Four things need it: an action with <code>trusted: true</code>, a script on a site whose security policy blocks injected code (GitHub and Google, for example), a screenshot of a covered or minimized window, and a DevTools command from the agent. After the first three it goes away by itself 4 seconds after the last use. A session opened with <code>cdp_command</code> stays attached until the agent detaches it, or you click <b>Detach debugger</b> in settings under Troubleshooting.</p>
     <h3>Typing does nothing in a chat app or editor</h3>
     <p>Ask the agent to retry with <code>trusted: true</code>. Those editors only accept real keyboard input.</p>
     <h3>The extension stopped responding</h3>

@@ -26,7 +26,7 @@ Built for speed:
 Built for safety:
 • Three permission modes: do everything, act only on trusted sites, or only read
 • Allow and block lists for domains
-• Password fields are masked in everything Brisktab reads from a page
+• Passwords, one-time codes and card details are masked in page reads, searches and text extraction
 • Approve actions from the side panel or a notification
 • Kill Switch (Alt+Shift+P) stops all agent control instantly
 
@@ -65,7 +65,7 @@ Lets an AI agent that the user runs on their own computer read and operate web p
 | `storage` | Save the user's settings (permission mode, domain lists, bridge connection). |
 | `alarms` | Keep the connection to the local bridge alive while the MV3 service worker sleeps. |
 | `sidePanel` | Show the Command Center: live activity, approvals, settings and the Kill Switch. |
-| `debugger` | Attached only on demand, for real keyboard and mouse input in rich editors and for explicit DevTools-protocol requests. It detaches automatically a few seconds after use. |
+| `debugger` | Attached only on demand, for real keyboard and mouse input in rich editors, scripts on pages whose Content-Security-Policy blocks them, screenshots of a covered or minimized window, and explicit DevTools-protocol requests. It detaches automatically a few seconds after use. |
 | `nativeMessaging` | Optional connection to the user's locally installed Brisktab bridge, without pasting a token. |
 | `webNavigation` | Detect when a navigation started by the agent has finished, so the next read sees the loaded page. |
 | `notifications` | Show approval requests (Allow or Deny) when the side panel is closed. |

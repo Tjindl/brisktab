@@ -53,11 +53,11 @@ A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that
 | **Setup & connection** | Native Messaging only (requires Chrome restart) | **Dual-Transport**: Instant loopback WebSocket (zero Chrome restart) + Native Messaging fallback |
 | **MV3 stability** | Occasional silent handshake drops | `chrome.alarms` keepalive + exponential backoff + daemon-side transient request queueing |
 | **Normal browsing speed** | Persistent hooks / debugger overhead | **Zero global content scripts** — injected lazily only on agent-touched tabs |
-| **Console & Network capture** | Often triggers Chrome's yellow debugger infobar | **Lightweight MAIN-world ring buffer** (zero infobar) + lazy CDP only when `trusted: true` or `cdp_command` is needed |
+| **Console & Network capture** | Often triggers Chrome's yellow debugger infobar | **Lightweight MAIN-world ring buffer** (zero infobar) + CDP only when needed: `trusted: true`, `cdp_command`, `execute_js` on pages whose CSP blocks it, screenshots of a hidden window |
 | **Visual targeting** | Raw screenshots without element coordinates | **Set-of-Marks (`screenshot({ annotate: true })`)** numbered badges (`e1`, `e2`...) + compact legend + JPEG compression (~70% smaller) |
 | **Shadow DOM & Iframes** | Often misses nested components | **Pierces open Shadow DOM & same-origin iframes** seamlessly |
 | **Multi-tab workflows** | Sequential tab reads | **`read_tabs_batch`** reads multiple tabs **in parallel** + per-session isolated Chrome Tab Groups |
-| **Permissions & Safety** | Rigid repeated prompts | **3 Live Modes** (`Autopilot`, `Balanced`, `Strict`), domain allow/block globs, password redaction, live Side Panel approvals, and **`Alt+Shift+P` Kill Switch** |
+| **Permissions & Safety** | Rigid repeated prompts | **3 Live Modes** (`Autopilot`, `Balanced`, `Strict`), domain allow/block globs, password, one-time-code and card masking, live Side Panel approvals, and **`Alt+Shift+P` Kill Switch** |
 | **Recording** | GIF recording | GIF recording with click markers, saved straight to disk, plus a one-click Playwright test export |
 
 ---
