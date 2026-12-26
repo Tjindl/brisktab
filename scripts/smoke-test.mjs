@@ -17,6 +17,11 @@ const env = { ...process.env, HOME: home, USERPROFILE: home, BRISKTAB_PORT: port
 delete env.BRISKTAB_HOME;
 const fail = async (what, detail = '') => {
   console.error(`smoke test failed: ${what}\n${detail}`);
+  // On a CI machine this is all there is to go on: what the bridge said, and what doctor sees.
+  const log = path.join(home, '.brisktab', 'bridge.log');
+  console.error(`--- ${log}:\n${fs.existsSync(log) ? fs.readFileSync(log, 'utf8').slice(-4000) : '(none)'}`);
+  const doctor = spawnSync(process.execPath, [path.join(root, 'bin', 'brisktab-setup.mjs'), 'doctor'], { env, encoding: 'utf8', timeout: 20000 });
+  console.error(`--- doctor:\n${doctor.stdout}${doctor.stderr}`);
   await stopBridge();
   cleanup();
   process.exit(1);
