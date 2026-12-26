@@ -220,6 +220,23 @@ export function statsHtml(view, { compact = false } = {}) {
   }`;
 }
 
+/**
+ * The landing page's race: one saving click through each tool. Bars share a linear time axis and
+ * demo.js replays them in real time; without JavaScript they stand at their final lengths.
+ */
+export function raceHtml(view) {
+  const row = view.time.find((r) => r.label === 'Click a button that saves');
+  if (!row) throw new Error('The race row is missing from the benchmark results');
+  const longest = Math.max(...view.ids.map((id) => row.values[id].value));
+  const lanes = view.ids
+    .map((id) => {
+      const ms = row.values[id].value;
+      return `<li class="lane${id === 'brisktab' ? ' ours' : ''}" data-ms="${ms.toFixed(1)}"><span class="lane-name">${esc(SHORT[id])}</span><span class="lane-track"><span class="lane-bar" style="width:${((ms / longest) * 100).toFixed(2)}%"></span></span><span class="lane-time">${(ms / 1000).toFixed(2)} s</span></li>`;
+    })
+    .join('');
+  return `<div class="race" data-race><div class="race-head"><h3>One click on a Save button, until the agent has its result</h3><button class="btn small" type="button" data-race-start hidden>Run it in real time</button></div><ol>${lanes}</ol><p class="fine">Median of ${view.reps} runs. This is one of ${view.time.length} operations; Brisktab is slower on ${view.time.length - view.fastest} of them, and the <a href="benchmarks.html">benchmark</a> shows every one.</p></div>`;
+}
+
 export function tableHtml(view) {
   const head = `<tr><th scope="col">Operation</th>${view.ids.map((id) => `<th scope="col">${esc(view.labels[id])}</th>`).join('')}</tr>`;
   const body = (rows, fmt) =>

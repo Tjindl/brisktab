@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { TOOL_SCHEMAS } from '../server/tool-schemas.mjs';
-import { benchmarkView, benchmarkHtml, statsHtml } from './benchmark-chart.mjs';
+import { benchmarkView, benchmarkHtml, raceHtml, statsHtml } from './benchmark-chart.mjs';
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const src = path.join(root, 'site');
@@ -174,6 +174,10 @@ for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.html'))) {
     const marker = f === 'index.html' ? '<!-- BENCHMARK_SUMMARY -->' : '<!-- BENCHMARK -->';
     if (!html.includes(marker)) throw new Error(`${f} lost its ${marker} marker`);
     const view = benchmarkView();
+    if (f === 'index.html') {
+      if (!html.includes('<!-- BENCHMARK_RACE -->')) throw new Error('index.html lost its <!-- BENCHMARK_RACE --> marker');
+      html = html.replace('<!-- BENCHMARK_RACE -->', raceHtml(view));
+    }
     html = html
       .replace(marker, f === 'index.html' ? statsHtml(view, { compact: true }) : benchmarkHtml(view))
       .replace('<!-- BENCHMARK_REPS -->', String(view.reps))

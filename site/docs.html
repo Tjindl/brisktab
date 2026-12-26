@@ -225,7 +225,7 @@
     <ul>
       <li><b>Local only.</b> The extension talks only to the bridge on your computer. The bridge listens only on <code>127.0.0.1</code> and requires your token. Brisktab has no servers, accounts or analytics.</li>
       <li><b>Your agent sees what it reads.</b> Page content goes to the agent you connected, which may send it to its AI model provider under its own policy.</li>
-      <li><b>Passwords, one-time codes and card details are masked</b> in page reads, searches and text extraction, and in the activity log. Codes and card fields are recognized by the standard <code>autocomplete</code> labels sites put on them, so a field without one is not masked. <code>execute_js</code> runs the agent's own JavaScript in the page, as DevTools does, and can read anything the page can. The two stricter modes ask before any script runs.</li>
+      <li><b>Passwords, one-time codes and card details are masked</b> in page reads, searches and text extraction, and in the activity log. Codes and card fields are recognized by the standard <code>autocomplete</code> labels sites put on them, so a field without one is not masked. <code>execute_js</code> runs the agent's own JavaScript in the page, as DevTools does, and can read anything the page can. “Act on trusted sites” asks before a script runs on any site you haven’t trusted, and “Only read” asks before every script.</li>
       <li><b>No background access.</b> Brisktab adds nothing to pages until the agent acts on that tab.</li>
     </ul>
     <p>Read the full <a href="privacy.html">privacy policy</a>.</p>
