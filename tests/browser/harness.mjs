@@ -190,8 +190,17 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
       ...(deviceScaleFactor ? [`--force-device-scale-factor=${deviceScaleFactor}`] : []),
       'about:blank',
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] }
+    // Its own process group, so stopping it stops its helpers too (below).
+    { stdio: ['ignore', 'ignore', 'pipe'], detached: process.platform !== 'win32' }
   );
+  // Killing only the browser process leaves its helpers (zygote, renderers, GPU) alive for a
+  // moment, still writing the profile while it's deleted (ENOTEMPTY). Kill the whole group.
+  const killChrome = () => {
+    try {
+      if (process.platform !== 'win32') return process.kill(-chrome.pid, 'SIGKILL');
+    } catch {}
+    chrome.kill('SIGKILL');
+  };
   // Chromium's last words, for when it won't start (a CI machine can't be looked at afterwards).
   let chromeSaid = '';
   chrome.stderr.on('data', (d) => (chromeSaid = (chromeSaid + d).slice(-3000)));
@@ -200,7 +209,7 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
   let extPage;
   // A start that fails must stop what it started, or the test file never exits.
   const abandon = async (err) => {
-    chrome.kill('SIGKILL');
+    killChrome();
     cdp?.close();
     fixtures.close();
     await daemon.stop().catch(() => {});
@@ -291,7 +300,7 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
       await client.close().catch(() => {});
       cdp.close();
       const exited = chrome.exitCode !== null || chrome.signalCode !== null ? null : new Promise((r) => chrome.once('exit', r));
-      chrome.kill('SIGKILL');
+      killChrome();
       fixtures.close();
       await daemon.stop().catch(() => {});
       // Chromium's helper processes can still be writing the profile for a moment after it dies
