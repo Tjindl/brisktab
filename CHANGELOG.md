@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.2
+
+### Fixes
+- **Web Store updates install while Chrome is open.** Chrome installs an update only once an extension stops running, and Brisktab keeps running to hold its connection, so an update waited for Chrome to restart: you could stay on the version you first installed. Brisktab now restarts into a waiting update as soon as no agent call, approval or GIF recording would be cut off. An extension on 1.7.1 or older needs one more Chrome restart (or **Update** on `chrome://extensions`, with Developer mode on) to get this version.
+- **Updating the bridge no longer leaves your agents without Chrome.** A bridge waited for its connections to end before it exited, and Chrome's never does, so after `npx brisktab setup` the old bridge kept Chrome while agents reached the new one, which had none. A bridge now ends its connections when it stops, and setup ends an older bridge that doesn't stop within 2 seconds. `npx brisktab uninstall` stops it the same way.
+- **After an update, setup waits for Chrome to reconnect**, instead of telling you to add the extension you already have.
+- **`npx brisktab doctor` says when the extension and Brisktab are on different versions**, and how to update the one that's behind.
+
 ## 1.7.1
 
 ### Fixes
