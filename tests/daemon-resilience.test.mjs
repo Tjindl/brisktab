@@ -5,11 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { BridgeDaemon } from '../server/bridge-daemon.mjs';
+import { testIpcPath } from './ipc-path.mjs';
 
 test('BridgeDaemon survives an extension WebSocket being reset (ECONNRESET)', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-reset-'));
   const token = 'reset-token';
-  const daemon = new BridgeDaemon({ ipcPath: path.join(tmp, 'b.sock'), wsPort: 0, token });
+  const daemon = new BridgeDaemon({ ipcPath: testIpcPath(tmp, 'b.sock'), wsPort: 0, token });
   const { wsPort } = await daemon.start();
   try {
     const sock = net.createConnection(wsPort, '127.0.0.1');
@@ -105,7 +106,7 @@ async function fakeWsExtension(wsPort, token, onRequest) {
 test('a call in flight when Chrome disconnects fails at once with a clear reason, not a timeout', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-drop-'));
   const token = 'drop-token';
-  const daemon = new BridgeDaemon({ ipcPath: path.join(tmp, 'b.sock'), wsPort: 0, token, requestTimeoutMs: 20000 });
+  const daemon = new BridgeDaemon({ ipcPath: testIpcPath(tmp, 'b.sock'), wsPort: 0, token, requestTimeoutMs: 20000 });
   const { wsPort } = await daemon.start();
   try {
     // The extension takes the request, then goes away without answering (Chrome quit).

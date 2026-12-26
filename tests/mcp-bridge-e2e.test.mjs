@@ -7,6 +7,7 @@ import { PassThrough } from 'node:stream';
 import { BridgeDaemon } from '../server/bridge-daemon.mjs';
 import { BrisktabMcpServer, BridgeIpcClient } from '../server/mcp-server.mjs';
 import { TOOL_SCHEMAS } from '../server/tool-schemas.mjs';
+import { testIpcPath } from './ipc-path.mjs';
 
 function createRpcClient(mcpServer, stdinStream, stdoutStream) {
   let buf = '';
@@ -40,7 +41,7 @@ function createRpcClient(mcpServer, stdinStream, stdoutStream) {
 
 test('End-to-End: MCP Stdio <-> BridgeDaemon IPC <-> Authenticated Extension WebSocket', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-chrome-e2e-'));
-  const ipcPath = path.join(tmpDir, 'bridge.sock');
+  const ipcPath = testIpcPath(tmpDir, 'bridge.sock');
   const token = 'e2e-test-token-abcdef';
 
   const daemon = new BridgeDaemon({
@@ -150,7 +151,7 @@ test('End-to-End: MCP Stdio <-> BridgeDaemon IPC <-> Authenticated Extension Web
 
 test('the app name from initialize reaches Chrome, and bad arguments never leave the MCP server', async () => {
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-appname-'));
-  const ipcPath = path.join(tmpDir, 'bridge.sock');
+  const ipcPath = testIpcPath(tmpDir, 'bridge.sock');
   const token = 'appname-token';
   const daemon = new BridgeDaemon({ ipcPath, wsHost: '127.0.0.1', wsPort: 0, token, queueWaitMs: 3000 });
   const info = await daemon.start();
@@ -200,7 +201,7 @@ test('a bridge that cannot start says why instead of a socket error', async () =
   const prevHome = process.env.BRISKTAB_HOME;
   process.env.BRISKTAB_HOME = tmpDir;
   try {
-    const client = new BridgeIpcClient({ ipcPath: path.join(tmpDir, 'none.sock') });
+    const client = new BridgeIpcClient({ ipcPath: testIpcPath(tmpDir, 'none.sock') });
     // Stand-in for the real start: the bridge fails and logs why, as bridge-daemon.mjs does.
     client._spawnDaemon = () =>
       fs.appendFileSync(path.join(tmpDir, 'bridge.log'), '[brisktab-bridge] failed to start: port 19229 is already in use by another program\n');

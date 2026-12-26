@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { BridgeDaemon } from '../server/bridge-daemon.mjs';
 import { BridgeIpcClient } from '../server/mcp-server.mjs';
 import { NativeMessageDecoder } from '../server/native-framing.mjs';
+import { testIpcPath } from './ipc-path.mjs';
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..');
 const TEXT = 'Café 中文 🙂 日本語';
@@ -30,7 +31,7 @@ async function writeSplit(sock, obj) {
 
 test("the MCP server's bridge client keeps a character that arrives in two parts", async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-utf8-'));
-  const ipcPath = path.join(tmp, 'b.sock');
+  const ipcPath = testIpcPath(tmp, 'b.sock');
   const server = net.createServer((sock) => {
     let buf = '';
     sock.setEncoding('utf8');
@@ -56,7 +57,7 @@ test("the MCP server's bridge client keeps a character that arrives in two parts
 
 test('the bridge keeps a character that arrives in two parts', async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-utf8-'));
-  const daemon = new BridgeDaemon({ ipcPath: path.join(tmp, 'b.sock'), wsPort: 0, token: 't' });
+  const daemon = new BridgeDaemon({ ipcPath: testIpcPath(tmp, 'b.sock'), wsPort: 0, token: 't' });
   await daemon.start();
   const sock = net.createConnection(daemon.ipcPath);
   try {
