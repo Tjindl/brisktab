@@ -4,6 +4,10 @@
 
 **[Benchmarks](#benchmarks):** fastest of the three ways to give an agent Chrome on 9 of 12 operations, 5.2× faster than Chrome DevTools MCP and 4.0× faster than Playwright MCP on average.
 
+<a href="https://tjindl.github.io/brisktab/#video"><img src="site/assets/brisktab-video.jpg" width="720" alt="Watch the 41-second video: in the 6 seconds Playwright MCP takes for one click on Save, Brisktab's median time fits 47 times"></a>
+
+**[Watch the 41-second video](https://tjindl.github.io/brisktab/#video)**
+
 A fast, zero-dependency **Chrome Manifest V3 Extension + Local MCP Bridge** that lets AI agents drive your real Chrome. It works with any MCP client and ships a ready-made plugin for **Google Antigravity**. Inspired by how *Claude in Chrome* works and engineered to fix its biggest real-world bottlenecks (round-trip latency, token bloat, MV3 handshake drops, Chrome restart friction, and rigid permissions).
 
 ---

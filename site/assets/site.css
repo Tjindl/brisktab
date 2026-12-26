@@ -154,6 +154,9 @@ main > section + section { border-top: 1px solid var(--rule); }
 .replay { background: none; border: 1px solid #39407a; color: #e6e9ff; border-radius: 7px; padding: 4px 12px; font: inherit; cursor: pointer; }
 .replay:hover { border-color: #8f8cff; }
 
+/* ---- video */
+.film { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border-radius: 14px; background: var(--navy); margin: 28px 0 14px; }
+
 /* ---- speed */
 .split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
 .numbers { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
