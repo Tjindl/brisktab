@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+### Fixes
+- **A screenshot of a covered or minimized Chrome window shows the page as it is now.** For a window you can't see, Chrome hands back the last picture it drew, without an error, so an agent could see the page as it was before its last actions and think they hadn't worked. Brisktab now has Chrome draw a new picture through DevTools for such a page; Chrome shows its "started debugging this browser" bar until Brisktab lets go a few seconds later.
+
 ## 1.7.0
 
 ### Per-app access
