@@ -51,6 +51,8 @@ jobs:
   browser:
     name: Browser tests (Chromium)
     runs-on: ubuntu-latest
+    # The suite takes about 2 minutes; a hang shouldn't hold a runner for GitHub's 6-hour default.
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

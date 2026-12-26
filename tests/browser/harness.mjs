@@ -190,51 +190,72 @@ export async function launchHarness({ headless = true, deviceScaleFactor = 0, gr
       ...(deviceScaleFactor ? [`--force-device-scale-factor=${deviceScaleFactor}`] : []),
       'about:blank',
     ],
-    { stdio: 'ignore' }
+    { stdio: ['ignore', 'ignore', 'pipe'] }
   );
-
-  const portFile = path.join(userDataDir, 'DevToolsActivePort');
-  const deadline = Date.now() + 15000;
-  while (!fs.existsSync(portFile) || fs.readFileSync(portFile, 'utf8').split('\n').length < 2) {
-    if (Date.now() > deadline) throw new Error('Chromium did not start');
-    await sleep(50);
-  }
-  const [port, wsPath] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
-  const cdp = new Cdp(`ws://127.0.0.1:${port}${wsPath}`);
-  // Never let test downloads land in the real ~/Downloads.
-  await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
-
-  // Find the extension service worker to learn the extension id.
+  // Chromium's last words, for when it won't start (a CI machine can't be looked at afterwards).
+  let chromeSaid = '';
+  chrome.stderr.on('data', (d) => (chromeSaid = (chromeSaid + d).slice(-3000)));
+  let cdp = null;
   let extId = null;
-  while (!extId) {
-    if (Date.now() > deadline) throw new Error('Extension service worker not found');
-    const { targetInfos } = await cdp.send('Target.getTargets');
-    const sw = targetInfos.find((t) => t.type === 'service_worker' && t.url.includes('background/service-worker.js'));
-    if (sw) extId = new URL(sw.url).host;
-    else await sleep(100);
-  }
-
-  // Configure the bridge token through the real UI message path.
-  const extPage = async (pagePath) => {
-    const { targetId } = await cdp.send('Target.createTarget', { url: `chrome-extension://${extId}/${pagePath}` });
-    const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+  let extPage;
+  // A start that fails must stop what it started, or the test file never exits.
+  const abandon = async (err) => {
+    chrome.kill('SIGKILL');
+    cdp?.close();
+    fixtures.close();
+    await daemon.stop().catch(() => {});
     await sleep(300);
-    return { targetId, sessionId };
+    fs.rmSync(tmp, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    err.message += chromeSaid.trim() ? `. Chromium said:\n${chromeSaid.trim()}` : ' (Chromium printed nothing)';
+    return err;
   };
-  const cfg = await extPage('popup/popup.html');
-  await cdp.send(
-    'Runtime.evaluate',
-    {
-      expression: `chrome.runtime.sendMessage({type:'bt_update_settings',patch:{token:${JSON.stringify(token)},wsPort:${wsPort},preferNative:false,showActiveBanner:false}})`,
-      awaitPromise: true,
-    },
-    cfg.sessionId
-  );
-  await cdp.send('Target.closeTarget', { targetId: cfg.targetId });
+  try {
+    const portFile = path.join(userDataDir, 'DevToolsActivePort');
+    const deadline = Date.now() + 15000;
+    while (!fs.existsSync(portFile) || fs.readFileSync(portFile, 'utf8').split('\n').length < 2) {
+      if (chrome.exitCode !== null || chrome.signalCode) throw new Error(`Chromium exited (${chrome.exitCode ?? chrome.signalCode}) before it started`);
+      if (Date.now() > deadline) throw new Error('Chromium did not start');
+      await sleep(50);
+    }
+    const [port, wsPath] = fs.readFileSync(portFile, 'utf8').trim().split('\n');
+    cdp = new Cdp(`ws://127.0.0.1:${port}${wsPath}`);
+    // Never let test downloads land in the real ~/Downloads.
+    await cdp.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloadDir });
 
-  while (daemon.extensions.size === 0) {
-    if (Date.now() > deadline) throw new Error('Extension never connected to daemon');
-    await sleep(50);
+    // Find the extension service worker to learn the extension id.
+    while (!extId) {
+      if (Date.now() > deadline) throw new Error('Extension service worker not found');
+      const { targetInfos } = await cdp.send('Target.getTargets');
+      const sw = targetInfos.find((t) => t.type === 'service_worker' && t.url.includes('background/service-worker.js'));
+      if (sw) extId = new URL(sw.url).host;
+      else await sleep(100);
+    }
+
+    // Configure the bridge token through the real UI message path.
+    extPage = async (pagePath) => {
+      const { targetId } = await cdp.send('Target.createTarget', { url: `chrome-extension://${extId}/${pagePath}` });
+      const { sessionId } = await cdp.send('Target.attachToTarget', { targetId, flatten: true });
+      await sleep(300);
+      return { targetId, sessionId };
+    };
+    const cfg = await extPage('popup/popup.html');
+    await cdp.send(
+      'Runtime.evaluate',
+      {
+        expression: `chrome.runtime.sendMessage({type:'bt_update_settings',patch:{token:${JSON.stringify(token)},wsPort:${wsPort},preferNative:false,showActiveBanner:false}})`,
+        awaitPromise: true,
+      },
+      cfg.sessionId
+    );
+    await cdp.send('Target.closeTarget', { targetId: cfg.targetId });
+
+    while (daemon.extensions.size === 0) {
+      if (Date.now() > deadline) throw new Error('Extension never connected to daemon');
+      await sleep(50);
+    }
+
+  } catch (err) {
+    throw await abandon(err);
   }
 
   const client = new BridgeIpcClient({ ipcPath: daemon.ipcPath, autoStartDaemon: false });
