@@ -80,9 +80,11 @@ export class MediaManager {
   async screenshot(tab, { format = 'jpeg', quality = 75, viewport, region } = {}) {
     const mimeType = format === 'png' ? 'image/png' : 'image/jpeg';
     let raw;
-    if (this.cdp?.attachedTabs.has(tab.id)) {
+    if (this.cdp && (this.cdp.attachedTabs.has(tab.id) || viewport?.hidden)) {
       // Attached for trusted input: focus emulation then has the page claim to be visible, and in
       // a window Chrome isn't drawing captureVisibleTab waits forever instead of failing.
+      // Hidden (its window covered or minimized): captureVisibleTab returns the last frame Chrome
+      // drew, without an error, though the page may have changed since. DevTools draws a new one.
       raw = await this.captureViaDebugger(tab.id, { format, quality });
     } else {
       try {

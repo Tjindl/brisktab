@@ -21,6 +21,9 @@ const timed = async (p) => {
 before(async () => {
   if (skip) return;
   h = await launchHarness();
+  // extEval runs in an extension tab, opened on first use. Open it now: opened later, it lands in
+  // the hidden window as its front tab, and showing our tab again then draws the page.
+  await h.extEval('0');
   ({ tabId } = await h.call('tab_create', { url: `${h.baseUrl}/index.html` }));
   const { targetInfos } = await h.cdp.send('Target.getTargets');
   const page = targetInfos.find((t) => t.type === 'page' && t.url.startsWith(h.baseUrl));
@@ -65,6 +68,39 @@ test('hidden window: trusted typing reaches a rich editor', { skip }, async () =
   assert.equal(res.completedSteps, 2, res.text);
   assert.equal(await js('document.querySelector("#messages").textContent'), '[Grace Hopper] Hello\n');
   assert.ok(ms < 2000, `trusted send took ${Math.round(ms)} ms`);
+});
+
+test('hidden window: a screenshot shows the page as it is now, not the last frame Chrome drew', { skip }, async () => {
+  // Drawn while its window was in front, then the window was hidden and the page changed.
+  // Chrome's tab capture hands back the old frame without an error, so the agent would see its
+  // last actions as not having happened.
+  const { tabId: tab, windowId } = await h.extEval(
+    `chrome.windows.create({ url: 'about:blank', focused: true }).then((w) => ({ tabId: w.tabs[0].id, windowId: w.id }))`
+  );
+  try {
+    await h.call('navigate', { tab_id: tab, url: `${h.baseUrl}/index.html?drawn` });
+    const paint = (color) =>
+      h.call('execute_js', { tab_id: tab, code: `document.body.innerHTML = ''; document.documentElement.style.background = '${color}'; return document.visibilityState` });
+    // The colour at the middle of a screenshot, read back from the image itself.
+    const colorOf = async (shot) =>
+      h.extEval(`(async () => {
+        const bmp = await createImageBitmap(await (await fetch('data:${shot.mimeType};base64,${shot.imageBase64}')).blob());
+        const ctx = new OffscreenCanvas(bmp.width, bmp.height).getContext('2d');
+        ctx.drawImage(bmp, 0, 0);
+        const [r, g, b] = ctx.getImageData(bmp.width >> 1, bmp.height >> 1, 1, 1).data;
+        return r > 200 && g < 60 && b < 60 ? 'red' : b > 200 && r < 60 && g < 60 ? 'blue' : 'rgb(' + [r, g, b] + ')';
+      })()`);
+
+    assert.equal((await paint('rgb(0, 0, 255)')).value, 'visible');
+    assert.equal(await colorOf(await h.call('screenshot', { tab_id: tab })), 'blue');
+
+    await h.extEval(`chrome.windows.update(${windowId}, { state: 'minimized' })`);
+    for (let i = 0; i < 30 && (await paint('rgb(0, 0, 255)')).value !== 'hidden'; i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal((await paint('rgb(255, 0, 0)')).value, 'hidden');
+    assert.equal(await colorOf(await h.call('screenshot', { tab_id: tab })), 'red');
+  } finally {
+    await h.extEval(`chrome.windows.remove(${windowId})`).catch(() => {});
+  }
 });
 
 test('hidden window: a page Chrome never drew fails the screenshot fast, saying why', { skip }, async () => {

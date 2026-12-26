@@ -1295,6 +1295,7 @@
       legend: legendLines.join('\n'),
       width: window.innerWidth,
       height: window.innerHeight,
+      hidden: document.visibilityState === 'hidden',
     };
   }
 
@@ -1440,7 +1441,7 @@
   }
 
   function viewportInfo() {
-    return { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1 };
+    return { width: window.innerWidth, height: window.innerHeight, dpr: window.devicePixelRatio || 1, hidden: document.visibilityState === 'hidden' };
   }
 
   function resolvePoint({ ref, selector, target_text, target_role, x, y }) {
