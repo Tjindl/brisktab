@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { NativeMessageDecoder, encodeNativeMessage } from '../server/native-framing.mjs';
+import { BridgeIpcClient } from '../server/mcp-server.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORE_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
@@ -15,9 +16,9 @@ const STORE_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
  * fake `claude` that logs its arguments. Setup must never touch the real home or the real
  * bridge, so HOME and the port are overridden and BRISKTAB_HOME is unset.
  */
-function fakeMachine() {
+function fakeMachine({ homeName = 'home' } = {}) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'bt-setup-')));
-  const home = path.join(tmp, 'home');
+  const home = path.join(tmp, homeName);
   const bin = path.join(tmp, 'bin');
   fs.mkdirSync(bin, { recursive: true });
   fs.symlinkSync(process.execPath, path.join(bin, 'node'));
@@ -534,6 +535,33 @@ test('doctor says when the Chrome extension is older than Brisktab, and how to u
   } finally {
     chrome?.kill();
     await stopFakeBridge(m);
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('a home folder with a long path still gets a bridge that Chrome and agents reach', { skip: process.platform === 'win32', timeout: 30000 }, async () => {
+  // A socket's path has a size limit (104 bytes on macOS, 108 on Linux), and under a home folder
+  // this deep ~/.brisktab/bridge.sock is past it: the bridge couldn't start at all.
+  const m = fakeMachine({ homeName: 'a-home-folder-with-a-long-name-'.repeat(3) });
+  let chrome, client, h;
+  try {
+    assert.ok(Buffer.byteLength(path.join(m.home, '.brisktab', 'bridge.sock')) > 108);
+    assert.equal(m.run(npxCopy(m.tmp), 'setup', '--agents', 'cursor', '--no-wait').status, 0);
+    chrome = fakeChrome(m, { browserName: 'Google Chrome', version: VERSION });
+    await until(async () => (h = await fakeHealth())?.connectedExtensionCount > 0, 'Chrome to reach a bridge');
+
+    // Agents find the bridge where it listens, in a folder only this user can open.
+    const { ipcPath } = JSON.parse(fs.readFileSync(path.join(m.home, '.brisktab', 'bridge.json'), 'utf8'));
+    assert.equal(ipcPath, h.ipcPath);
+    const dir = fs.lstatSync(path.dirname(ipcPath));
+    assert.ok(dir.isDirectory() && dir.uid === process.getuid() && (dir.mode & 0o777) === 0o700, 'a private folder of this user');
+    client = new BridgeIpcClient({ ipcPath, autoStartDaemon: false });
+    await client.ensureConnected();
+  } finally {
+    await client?.close().catch(() => {});
+    chrome?.kill();
+    if (Number.isInteger(h?.pid)) process.kill(h.pid, 'SIGKILL');
+    if (h?.ipcPath) fs.rmSync(h.ipcPath, { force: true });
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
 });

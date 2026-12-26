@@ -25,15 +25,40 @@ export function getIpcPath(configDir = getConfigDir()) {
   if (process.env.BRISKTAB_IPC) {
     return process.env.BRISKTAB_IPC;
   }
+  const hash = crypto
+    .createHash('sha1')
+    .update(configDir)
+    .digest('hex')
+    .slice(0, 12);
   if (process.platform === 'win32') {
-    const hash = crypto
-      .createHash('sha1')
-      .update(configDir)
-      .digest('hex')
-      .slice(0, 12);
     return `\\\\.\\pipe\\brisktab-${hash}`;
   }
-  return path.join(configDir, 'bridge.sock');
+  const socket = path.join(configDir, 'bridge.sock');
+  // A socket's path has a size limit (104 bytes on macOS, 108 on Linux with its end byte), and
+  // past it the bridge can't start. Under a home folder that deep, listen at a short path in a
+  // folder of this user's own in /tmp, as tmux does. The path depends only on configDir and the
+  // user, so Chrome's native host and every agent work out the same one.
+  if (Buffer.byteLength(socket) <= (process.platform === 'darwin' ? 104 : 107)) return socket;
+  return path.join(privateDir(`/tmp/brisktab-${process.getuid()}`), `${hash}.sock`);
+}
+
+/**
+ * dir, made if missing, once it's sure to be a folder of this user's that no one else can open.
+ * In /tmp anyone can make a folder or a link first under the name the bridge would use, to
+ * stand in for the bridge or listen in.
+ */
+export function privateDir(dir) {
+  try {
+    fs.mkdirSync(dir, { mode: 0o700 });
+  } catch (err) {
+    if (err.code !== 'EEXIST') throw err;
+  }
+  const st = fs.lstatSync(dir);
+  if (!st.isDirectory() || st.uid !== process.getuid()) {
+    throw new Error(`${dir} isn't a folder of this user's, so Brisktab won't listen there. Remove it, then try again.`);
+  }
+  if (st.mode & 0o077) fs.chmodSync(dir, 0o700);
+  return dir;
 }
 
 export function ensureBridgeConfig() {

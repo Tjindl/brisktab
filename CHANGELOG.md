@@ -7,6 +7,7 @@
 - **Updating the bridge no longer leaves your agents without Chrome.** A bridge waited for its connections to end before it exited, and Chrome's never does, so after `npx brisktab setup` the old bridge kept Chrome while agents reached the new one, which had none. A bridge now ends its connections when it stops, and setup ends an older bridge that doesn't stop within 2 seconds. `npx brisktab uninstall` stops it the same way.
 - **After an update, setup waits for Chrome to reconnect**, instead of telling you to add the extension you already have.
 - **`npx brisktab doctor` says when the extension and Brisktab are on different versions**, and how to update the one that's behind.
+- **A home folder with a long path no longer stops the bridge from starting.** A socket's path has a size limit (104 bytes on macOS, 108 on Linux), and under a home folder that deep the bridge couldn't listen. It now listens in a folder of yours in `/tmp` that no one else can open. Other paths are unchanged.
 
 ## 1.7.1
 

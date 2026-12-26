@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { ensureBridgeConfig } from '../server/protocol.mjs';
+import { ensureBridgeConfig, privateDir } from '../server/protocol.mjs';
 
 function withConfig(content, fn) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-cfg-'));
@@ -53,4 +53,23 @@ test('BRISKTAB_PORT is used only when it is a port', () => {
     process.env.BRISKTAB_PORT = '99999';
     assert.equal(ensureBridgeConfig().wsPort, 19556, 'an impossible port falls back to the saved one');
   });
+});
+
+test("the bridge's socket folder is used only if it is this user's own folder, closed to others", { skip: process.platform === 'win32' }, () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-dir-'));
+  try {
+    const dir = path.join(tmp, 'sockets');
+    assert.equal(privateDir(dir), dir);
+    assert.equal(fs.statSync(dir).mode & 0o777, 0o700);
+    fs.chmodSync(dir, 0o755);
+    privateDir(dir);
+    assert.equal(fs.statSync(dir).mode & 0o777, 0o700, 'closed to others again');
+    // In /tmp anyone can make a folder or link first, under the name the bridge would use.
+    fs.symlinkSync(dir, path.join(tmp, 'link'));
+    assert.throws(() => privateDir(path.join(tmp, 'link')), /isn't a folder of this user's/);
+    fs.writeFileSync(path.join(tmp, 'file'), '');
+    assert.throws(() => privateDir(path.join(tmp, 'file')), /isn't a folder of this user's/);
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 });
