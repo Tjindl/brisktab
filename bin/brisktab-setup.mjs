@@ -64,6 +64,8 @@ function parseArgs(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (COMMANDS.includes(a)) args.command = a;
+    else if (a === 'help' || a === '--help' || a === '-h') args.command = 'help';
+    else if (a === '--version' || a === '-v') args.command = 'version';
     else if (a === '--doctor') args.command = 'doctor';
     else if (a === '--yes' || a === '-y') args.agents = 'all';
     else if (a === '--no-agents') args.agents = false;
@@ -73,7 +75,7 @@ function parseArgs(argv) {
       const v = (a.startsWith('--agents=') ? a.slice(9) : argv[++i]).trim().toLowerCase();
       args.agents = v === 'all' || v === 'none' ? v : v.split(',').map((s) => s.trim()).filter(Boolean);
     } else if (a === '--extension-id' && argv[i + 1]) args.extensionIds.push(argv[++i].trim());
-    else throw new Error(`Unknown option "${a}". Commands: ${COMMANDS.join(', ')}.`);
+    else throw new Error(`Unknown option "${a}". Commands: ${COMMANDS.join(', ')}. See npx brisktab --help.`);
   }
   for (const id of args.extensionIds) {
     if (!/^[a-p]{32}$/.test(id)) {
@@ -716,8 +718,29 @@ async function runUninstall(args) {
   console.log('\nTo finish, remove the extension: right-click its toolbar icon and choose "Remove from Chrome".\n');
 }
 
+function printHelp() {
+  const ids = agentClients(true).map((cl) => agentId(cl.name)).join(', ');
+  console.log(`
+  Brisktab ${PKG.version}: lets your AI apps use Chrome.
+
+  npx brisktab setup       Set up or update, and choose which AI apps can use Chrome
+  npx brisktab agents      Change which AI apps can use Chrome
+  npx brisktab config      Print the MCP settings for an app setup doesn't list
+  npx brisktab doctor      Check that everything is in place, and how to fix what isn't
+  npx brisktab uninstall   Remove everything setup added
+
+  For setup and agents:
+    --agents <apps>   Give exactly these apps access: all, none, or a list such as cursor,claude-code
+                      (${ids})
+    --no-agents       Leave apps as they are
+    --no-wait         Don't wait for the extension to connect (setup)
+`);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+  if (args.command === 'help') return printHelp();
+  if (args.command === 'version') return console.log(PKG.version);
   if (args.command === 'doctor') return runDoctor(args);
   if (args.command === 'uninstall') return runUninstall(args);
   if (args.command === 'agents') return runAgents(args);

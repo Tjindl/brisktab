@@ -184,6 +184,24 @@ test('uninstall removes what setup added and nothing else', { skip: process.plat
   }
 });
 
+test('--help lists the commands and --version prints the version, without setting anything up', () => {
+  const m = fakeMachine();
+  try {
+    for (const flag of ['--help', '-h', 'help']) {
+      const r = m.run(path.join(ROOT, 'bin', 'brisktab-setup.mjs'), flag);
+      assert.equal(r.status, 0, flag);
+      for (const cmd of ['setup', 'agents', 'config', 'doctor', 'uninstall']) assert.match(r.stdout, new RegExp(`npx brisktab ${cmd}\\b`), `${flag} lists ${cmd}`);
+      assert.match(r.stdout, /--agents/);
+    }
+    const v = m.run(path.join(ROOT, 'bin', 'brisktab-setup.mjs'), '--version');
+    assert.equal(v.stdout.trim(), JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
+    assert.ok(!fs.existsSync(path.join(m.home, '.brisktab')), 'nothing was set up');
+    assert.match(m.run(path.join(ROOT, 'bin', 'brisktab-setup.mjs'), '--nope').stderr, /npx brisktab --help/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
 test('unknown options are rejected instead of ignored', () => {
   const m = fakeMachine();
   try {
