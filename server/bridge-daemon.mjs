@@ -48,6 +48,9 @@ export class BridgeDaemon {
     this.wsServer = null;
     this.startedAt = Date.now();
 
+    // Every IPC connection (agents and Chrome's native host), so stop() can end them all.
+    this.ipcSockets = new Set();
+
     // Connected Chrome extensions (either 'websocket' or 'native')
     // id -> { id, transport, send(msg), connectedAt, lastPongAt, meta }
     this.extensions = new Map();
@@ -155,6 +158,12 @@ export class BridgeDaemon {
       session.socket.destroy();
     }
     this.sessions.clear();
+
+    // A server finishes closing only once every connection has ended, and Chrome's native host
+    // keeps its connection for as long as Chrome is open: without this, stop() never returns and
+    // an update leaves this bridge holding Chrome while agents reach the new one.
+    for (const socket of this.ipcSockets) socket.destroy();
+    this.ipcSockets.clear();
 
     if (this.wsServer) {
       await this.wsServer.close();
@@ -285,6 +294,8 @@ export class BridgeDaemon {
   }
 
   _handleIpcSocket(socket) {
+    this.ipcSockets.add(socket);
+    socket.once('close', () => this.ipcSockets.delete(socket));
     socket.setNoDelay(true);
     let buf = '';
     let role = null;

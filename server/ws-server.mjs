@@ -249,6 +249,10 @@ export class LocalWebSocketServer extends EventEmitter {
   async close() {
     for (const client of this.clients) {
       client.close(1001, 'Server shutting down');
+      // A peer that never answers the close (Chrome busy or asleep) would keep the server from
+      // closing: once the close frame is out, drop the connection.
+      if (client.socket.writableFinished) client.socket.destroy();
+      else client.socket.once('finish', () => client.socket.destroy());
     }
     this.clients.clear();
     return new Promise((resolve) => {

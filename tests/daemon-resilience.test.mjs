@@ -126,6 +126,44 @@ test('a call in flight when Chrome disconnects fails at once with a clear reason
   }
 });
 
+test("stopping the bridge ends Chrome's connections instead of waiting for Chrome to end them", async () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-stop-'));
+  const token = 'stop-token';
+  const ipcPath = testIpcPath(tmp, 'b.sock');
+  const daemon = new BridgeDaemon({ ipcPath, wsPort: 0, token });
+  const { wsPort } = await daemon.start();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  let stopped, native, ws;
+  try {
+    // Chrome over native messaging: its host keeps this connection for as long as Chrome is open.
+    native = net.createConnection(ipcPath);
+    await new Promise((r) => native.once('connect', r));
+    native.write(JSON.stringify({ type: 'register', role: 'native-extension', meta: {} }) + '\n');
+    // Chrome over the token, busy or asleep: it doesn't answer the WebSocket close.
+    ws = net.createConnection({ port: wsPort, host: '127.0.0.1', allowHalfOpen: true });
+    await new Promise((r) => ws.once('connect', r));
+    ws.write(
+      `GET /?token=${token} HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n` +
+        'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'
+    );
+    while (daemon.extensions.size < 2) await sleep(10);
+    // 'end': the bridge's side is done (the half-open peer keeps its own side, so never 'close').
+    // It comes only once what the bridge sent has been read: read it, as Chrome would.
+    const ended = [native, ws].map((s) => new Promise((r) => s.once('end', r).resume()));
+
+    stopped = daemon.stop().then(() => 'stopped');
+    assert.equal(await Promise.race([stopped, sleep(3000).then(() => 'still waiting')]), 'stopped', 'stop() waited on Chrome');
+    // Each side sees its connection end, so Chrome's native host reconnects to the next bridge.
+    assert.equal(await Promise.race([Promise.all(ended).then(() => 'ended'), sleep(2000).then(() => 'still open')]), 'ended');
+  } finally {
+    // If stop() is stuck, ending Chrome's side lets it finish, so the test fails instead of hanging.
+    native?.destroy();
+    ws?.destroy();
+    await (stopped || daemon.stop());
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
 test('with no extension connected, the error tells the agent what the user should check', async () => {
   const daemon = new BridgeDaemon({ ipcPath: '/unused', token: 't', config: {}, queueWaitMs: 50 });
   await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'tabs_list', args: {} }), (err) => {
