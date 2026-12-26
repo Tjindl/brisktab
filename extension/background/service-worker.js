@@ -439,6 +439,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
+// Chrome installs a Web Store update only once the extension stops running, and the heartbeat
+// keeps Brisktab running for as long as Chrome is open: without this, updates wait for Chrome to
+// restart. Reload into the update once no agent call, approval or GIF recording would be cut off.
+chrome.runtime.onUpdateAvailable.addListener(function reloadWhenIdle() {
+  if (inFlight.size || pendingApprovals.size || media.gif.recording) setTimeout(reloadWhenIdle, 2000);
+  else chrome.runtime.reload();
+});
+
 // Keyboard shortcuts (Kill Switch & Side Panel)
 chrome.commands.onCommand.addListener(async (command) => {
   if (command === 'toggle-pause') {
