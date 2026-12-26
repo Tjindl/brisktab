@@ -738,8 +738,21 @@ export class BridgeDaemon {
   }
 }
 
-// Run standalone if invoked directly
-if (import.meta.url === `file://${process.argv[1]}`) {
+// Run standalone if invoked directly. Compare the real file paths, not this module's URL with the
+// path it was started from: the URL spells a space %20, Windows paths use backslashes, and either
+// can go through a symlink. A mismatch meant the bridge exited at once, silently.
+function startedDirectly() {
+  if (!process.argv[1]) return false;
+  try {
+    const started = fs.realpathSync(process.argv[1]);
+    const self = fs.realpathSync(fileURLToPath(import.meta.url));
+    return process.platform === 'win32' ? started.toLowerCase() === self.toLowerCase() : started === self;
+  } catch {
+    return false;
+  }
+}
+
+if (startedDirectly()) {
   const daemon = new BridgeDaemon();
   daemon
     .start()

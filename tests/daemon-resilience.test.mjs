@@ -264,3 +264,34 @@ test("a tool the connected extension is too old for says so, with the versions a
     return true;
   });
 });
+
+test('the bridge starts when its path has a space, a symlink or Windows backslashes in it', { timeout: 20000 }, async () => {
+  const { spawn } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  // A home folder like "C:\Users\Ana Lima" or "/Users/Ana Lima": the script's URL spells the space
+  // %20, and os.tmpdir() on macOS is a symlink (/var -> /private/var), so a check comparing the
+  // URL with the path it was started from never matched there, nor on Windows (D:\ vs file:///D:/).
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bt-main-'));
+  const dir = path.join(tmp, 'Brisktab app');
+  fs.cpSync(fileURLToPath(new URL('../server', import.meta.url)), path.join(dir, 'server'), { recursive: true });
+  fs.copyFileSync(fileURLToPath(new URL('../package.json', import.meta.url)), path.join(dir, 'package.json')); // its version
+  const child = spawn(process.execPath, [path.join(dir, 'server', 'bridge-daemon.mjs')], {
+    env: { ...process.env, BRISKTAB_HOME: path.join(tmp, 'home'), BRISKTAB_PORT: '19953', BRISKTAB_IPC: testIpcPath(tmp, 'b.sock') },
+    stdio: ['ignore', 'ignore', 'pipe'],
+  });
+  try {
+    let err = '';
+    child.stderr.on('data', (d) => (err += d));
+    const exited = new Promise((r) => child.once('exit', (code) => r(`exited (code ${code}) without starting`)));
+    const listening = new Promise((r) => {
+      const tick = setInterval(() => /daemon listening/.test(err) && (clearInterval(tick), r('listening')), 50);
+      child.once('exit', () => clearInterval(tick));
+    });
+    const outcome = await Promise.race([listening, exited, new Promise((r) => setTimeout(() => r('nothing after 8 s'), 8000))]);
+    assert.equal(outcome, 'listening', `the bridge ${outcome}; it said: ${err || '(nothing)'}`);
+  } finally {
+    child.kill();
+    await new Promise((r) => (child.exitCode !== null || child.signalCode ? r() : child.once('exit', r)));
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
