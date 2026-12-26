@@ -241,3 +241,25 @@ test('with Chrome gone for a while, a call fails after a short wait; right after
   daemon.extensionLostAt = Date.now() - 5 * 60000;
   assert.ok((await timeCall()) < 1500, 'fails fast when Chrome left minutes ago');
 });
+
+test("a tool the connected extension is too old for says so, with the versions and how to update", async () => {
+  const daemon = new BridgeDaemon({ ipcPath: '/unused', token: 't', config: {} });
+  // The store's extension lags npm while a new version is in review: it answers as 1.4.0 did.
+  daemon.extensions.set('ext_old', {
+    id: 'ext_old',
+    transport: 'native',
+    connectedAt: Date.now(),
+    lastPongAt: Date.now(),
+    meta: { version: '1.4.0' },
+    send: (payload) => {
+      setImmediate(() => daemon._handleExtensionMessage('ext_old', { type: 'tool_response', id: payload.id, ok: false, error: `Unknown tool: ${payload.tool}` }));
+      return true;
+    },
+  });
+  await assert.rejects(daemon.invokeExtensionTool({ sessionId: 's1', tool: 'handle_dialog', args: {} }), (err) => {
+    assert.match(err.message, /^handle_dialog needs a newer Brisktab extension: this Chrome has 1\.4\.0, and this tool came after it\./);
+    assert.match(err.message, /chrome:\/\/extensions/);
+    assert.doesNotMatch(err.message, /^Unknown tool/);
+    return true;
+  });
+});

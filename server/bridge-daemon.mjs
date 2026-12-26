@@ -458,9 +458,23 @@ export class BridgeDaemon {
         pending.resolve({ ...msg.result, _bridgeLatencyMs: durationMs });
       } else {
         this.stats.failedCalls++;
-        pending.reject(new Error(msg.error || 'Extension tool execution failed'));
+        pending.reject(new Error(this._explainExtensionError(ext, pending.tool, msg.error)));
       }
     }
+  }
+
+  /**
+   * The bridge (from npm) can be newer than the extension (the Chrome Web Store reviews each
+   * version first): a tool the extension doesn't have yet is that, not an "Unknown tool".
+   */
+  _explainExtensionError(ext, tool, error) {
+    const raw = error || 'Extension tool execution failed';
+    if (!/^Unknown tool: /.test(raw)) return raw;
+    return (
+      `${tool} needs a newer Brisktab extension: this Chrome has ${ext.meta?.version || 'an older version'}, and this tool came after it. ` +
+      'Ask the user to update the extension (chrome://extensions, turn on Developer mode, click Update); a new version can take a few ' +
+      'days to reach the Chrome Web Store. Until then, do this another way.'
+    );
   }
 
   /** Stable browser identity: one per extension install (survives MV3 worker reconnects). */
