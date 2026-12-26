@@ -630,9 +630,12 @@ async function runDoctor(args) {
   const exts = status.extensions || [];
   const apps = [...new Set((status.sessions || []).map((s) => s.name).filter(Boolean))];
   const problems = []; // [what's wrong, how to fix it]
+  if (nodeTooOld()) {
+    problems.push([`Node.js ${process.versions.node} is too old: Brisktab needs ${MIN_NODE} or newer`, 'Install a current Node.js from https://nodejs.org, then run npx brisktab setup']);
+  }
 
   const lines = [
-    ['Node.js', process.version],
+    ['Node.js', process.versions.node],
     ['Brisktab', `${PKG.version} (${tilde(RUNNING_FROM_PACKAGE_CACHE && fs.existsSync(appDir()) ? appDir() : SOURCE_ROOT)})`],
     ['Config', tilde(getBridgeConfigPath())],
     ['Bridge address', `ws://${cfg.wsHost}:${cfg.wsPort}`],
@@ -718,6 +721,10 @@ async function runUninstall(args) {
   console.log('\nTo finish, remove the extension: right-click its toolbar icon and choose "Remove from Chrome".\n');
 }
 
+// The launchers setup writes skip a Node older than this (see writeLauncher), as package.json says.
+const MIN_NODE = 18;
+const nodeTooOld = () => Number(process.versions.node.split('.')[0]) < MIN_NODE;
+
 function printHelp() {
   const ids = agentClients(true).map((cl) => agentId(cl.name)).join(', ');
   console.log(`
@@ -741,6 +748,13 @@ async function main() {
   const args = parseArgs(process.argv.slice(2));
   if (args.command === 'help') return printHelp();
   if (args.command === 'version') return console.log(PKG.version);
+  // Setting up on an older Node would end in launchers that refuse it: every app would fail later.
+  if ((args.command === 'setup' || args.command === 'agents') && nodeTooOld()) {
+    throw new Error(
+      `Brisktab needs Node.js ${MIN_NODE} or newer, and this is ${process.versions.node}. ` +
+        'Install a current Node.js from https://nodejs.org (with nvm: nvm install --lts), then run npx brisktab setup again.'
+    );
+  }
   if (args.command === 'doctor') return runDoctor(args);
   if (args.command === 'uninstall') return runUninstall(args);
   if (args.command === 'agents') return runAgents(args);

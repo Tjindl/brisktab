@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STORE_ID = 'pjcegiponnjfmkbfiapcjhjahecbpdpm';
@@ -197,6 +197,27 @@ test('--help lists the commands and --version prints the version, without settin
     assert.equal(v.stdout.trim(), JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version);
     assert.ok(!fs.existsSync(path.join(m.home, '.brisktab')), 'nothing was set up');
     assert.match(m.run(path.join(ROOT, 'bin', 'brisktab-setup.mjs'), '--nope').stderr, /npx brisktab --help/);
+  } finally {
+    fs.rmSync(m.tmp, { recursive: true, force: true });
+  }
+});
+
+test('on a Node.js older than 18, setup stops and says which version it needs, and doctor says it too', () => {
+  const m = fakeMachine();
+  try {
+    // Run the real script, with Node reporting itself as 16 (CI has no Node 16 to run it with).
+    const as16 = (cmd) =>
+      spawnSync(
+        process.execPath,
+        ['--input-type=module', '-e', `Object.defineProperty(process.versions, 'node', { value: '16.20.2' }); process.argv = [process.argv[0], 'x', '${cmd}']; await import(${JSON.stringify(pathToFileURL(npxCopy(m.tmp)).href)});`],
+        { env: { ...process.env, HOME: m.home, PATH: `${m.bin}:/usr/bin:/bin`, BRISKTAB_PORT: '19977' }, encoding: 'utf8' }
+      );
+    const r = as16('setup');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Brisktab needs Node\.js 18 or newer, and this is 16\.20\.2/);
+    assert.match(r.stderr, /nodejs\.org/);
+    assert.ok(!fs.existsSync(path.join(m.home, '.brisktab', 'mcp')), 'no launcher that would refuse this Node');
+    assert.match(as16('doctor').stdout, /Node\.js 16\.20\.2 is too old: Brisktab needs 18 or newer/);
   } finally {
     fs.rmSync(m.tmp, { recursive: true, force: true });
   }
