@@ -13,15 +13,15 @@
 @font-face { font-family: "JetBrains Mono"; src: url("fonts/jetbrains-mono.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
 
 :root {
-  --paper: light-dark(#ffffff, #0f1122);
-  --paper-2: light-dark(#f3f4fc, #171a30);
-  --raised: light-dark(#ffffff, #1c2039);
+  --paper: light-dark(#f4f4fb, #0f1122);
+  --paper-2: light-dark(#e9eaf6, #171a30);
+  --raised: light-dark(#fbfbfe, #1c2039);
   --ink: light-dark(#10142f, #f0f1fc);
-  --muted: light-dark(#555b77, #a6abc8);
-  --rule: light-dark(#e3e5f2, #292d4a);
+  --muted: light-dark(#4f5571, #a6abc8);
+  --rule: light-dark(#d9dbec, #292d4a);
   --signal: light-dark(#3b3be6, #9c9aff);
   --signal-ink: light-dark(#ffffff, #0c0e1e);
-  --signal-soft: light-dark(#ebecff, #27295c);
+  --signal-soft: light-dark(#e0e1fd, #27295c);
   --code: light-dark(#131936, #090b18);
   --code-line: light-dark(#131936, #2a2e50);
   --amber: light-dark(#855600, #f5c978);
@@ -34,7 +34,7 @@
   --glass-line: light-dark(rgb(255 255 255 / 0.75), rgb(255 255 255 / 0.14));
   /* The sky: behind the window, and behind each scene. */
   --sky:
-    radial-gradient(60% 70% at 12% 4%, light-dark(#ffffff, #2b2a9c) 0%, transparent 70%),
+    radial-gradient(60% 70% at 12% 4%, light-dark(#e9eaff, #2b2a9c) 0%, transparent 70%),
     radial-gradient(48% 62% at 88% 12%, light-dark(#a9ddff, #11456e) 0%, transparent 72%),
     radial-gradient(58% 60% at 96% 96%, light-dark(#ffd6c4, #4a1f63) 0%, transparent 70%),
     radial-gradient(75% 80% at 20% 104%, light-dark(#5a57f2, #2422a8) 0%, transparent 74%),
@@ -120,6 +120,8 @@ p { margin: 0 0 0.9em; max-width: var(--measure); }
 /* Switching tabs keeps the window still and fades the page, as a browser does. */
 @view-transition { navigation: auto; }
 ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.16s; }
+/* The theme switch: the new theme grows out of the button as a circle (site.js animates it). */
+[data-switching]::view-transition-old(root), [data-switching]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 @media (prefers-reduced-motion: reduce) { @view-transition { navigation: none; } }
 
 /* ---- shared page layout */

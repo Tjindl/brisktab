@@ -25,8 +25,7 @@
       button.title = `Switch to ${other()} mode`;
       button.setAttribute('aria-label', button.title);
     };
-    button.addEventListener('click', () => {
-      const next = other();
+    const apply = (next) => {
       // Choosing what the system already uses goes back to following the system.
       const followsSystem = next === (system.matches ? 'dark' : 'light');
       if (followsSystem) delete root.dataset.theme;
@@ -36,6 +35,28 @@
         else localStorage.setItem('theme', next);
       } catch {}
       draw();
+    };
+    button.addEventListener('click', async () => {
+      const next = other();
+      if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return apply(next);
+      // The new theme grows out of the button until it covers the farthest corner.
+      const r = button.getBoundingClientRect();
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+      root.dataset.switching = '';
+      const change = document.startViewTransition(() => apply(next));
+      try {
+        await change.ready;
+        root.animate(
+          { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+          { duration: 650, easing: 'cubic-bezier(0.45, 0, 0.2, 1)', pseudoElement: '::view-transition-new(root)' }
+        );
+        await change.finished;
+      } catch {
+        // Skipped, for example by a second click or a hidden tab: the theme has still changed.
+      }
+      delete root.dataset.switching;
     });
     system.addEventListener('change', draw);
     draw();
