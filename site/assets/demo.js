@@ -265,7 +265,11 @@
   resetChat();
   log.replaceChildren();
   say('Reading the page');
-  cursor.style.translate = `${page.clientWidth * 0.62}px ${Math.min(innerHeight * 0.5, 460)}px`;
+  // Start beside the last button with room next to it, clear of the text.
+  const box = page.getBoundingClientRect();
+  const spots = [...document.querySelectorAll('.cta .btn')].map((b) => b.getBoundingClientRect());
+  const spot = spots.findLast((r) => r.right - box.left + 40 < page.clientWidth - 125) || spots[0];
+  cursor.style.translate = `${Math.min(spot.right - box.left + 40, page.clientWidth - 125)}px ${spot.top - box.top + page.scrollTop + 8}px`;
   cursor.hidden = false;
   setTimeout(() => {
     note('Read the page');
