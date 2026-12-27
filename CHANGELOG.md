@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.7.3
 
 ### Fixes
 - **"Ask every time" now asks before opening a new tab at an address.** `navigate` asked, but `tab_create` with the same address went ahead, because it was treated as tab management. An address can carry data to the site it opens, so both now ask. Opening a blank tab still doesn't.
