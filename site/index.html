@@ -9,6 +9,7 @@
 <meta property="og:description" content="Let your AI agent use the Chrome you're already signed into. Local, fast, and you can stop it at any time." />
 <meta property="og:image" content="assets/og.png" />
 <link rel="icon" href="assets/icon-128.png" />
+<link rel="preload" href="assets/fonts/mona-sans.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="stylesheet" href="assets/site.css" />
 <script src="assets/site.js"></script>
 </head>
@@ -27,8 +28,8 @@
 
 <main id="main">
   <section class="hero" id="demo">
+    <h1>Let your AI agent use the Chrome you’re already signed into.</h1>
     <div class="hero-text">
-      <h1>Let your AI agent use the Chrome you’re already signed into.</h1>
       <p class="lede">Brisktab is a Chrome extension and a small local bridge. Your agent reads pages, clicks, types and fills forms in your own browser, while you watch every step and can stop it with one shortcut.</p>
       <div class="cta">
         <a class="btn primary" href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Add to Chrome</a>
@@ -147,10 +148,12 @@
   </section>
 
   <section class="watch" aria-labelledby="video">
-    <div>
-    <h2 id="video">Watch it in 41 seconds</h2>
-    <p class="intro">One click on Save, in real time, through Playwright MCP and through Brisktab. Then a whole chat message in one call, all 12 benchmark jobs (including the three where Brisktab is slower), and how you stop it.</p>
-    <p class="fine">Times are medians of 15 runs, measured on Brisktab 1.5.0. <a href="benchmarks.html">Method and full results</a></p>
+    <div class="watch-head">
+      <h2 id="video">Watch it in 41 seconds</h2>
+      <div>
+        <p class="intro">One click on Save, in real time, through Playwright MCP and through Brisktab. Then a whole chat message in one call, all 12 benchmark jobs (including the three where Brisktab is slower), and how you stop it.</p>
+        <p class="fine">Times are medians of 15 runs, measured on Brisktab 1.5.0. <a href="benchmarks.html">Method and full results</a></p>
+      </div>
     </div>
     <video class="film" controls playsinline preload="none" width="1280" height="720" poster="assets/brisktab-video.jpg" aria-label="Brisktab video, 41 seconds">
       <source src="assets/brisktab-video.mp4" type="video/mp4" />
