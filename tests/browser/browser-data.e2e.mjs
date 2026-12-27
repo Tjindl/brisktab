@@ -35,6 +35,25 @@ async function callWithAnswer(h, tool, args, decision) {
   return { ask, ...(await call) };
 }
 
+test('"Ask every time" asks before opening a tab at an address; deny opens nothing', { skip }, async () => {
+  const setMode = (mode) => granted.extEval(`chrome.runtime.sendMessage({type:'bt_update_settings',patch:{permissionMode:${JSON.stringify(mode)}}})`);
+  const url = `${granted.baseUrl}/index.html?ask-first`;
+  const opened = () => granted.extEval(`chrome.tabs.query({}).then(ts => ts.filter(t => (t.pendingUrl || t.url || '').includes('ask-first')).length)`);
+  await setMode('strict');
+  try {
+    const denied = await callWithAnswer(granted, 'tab_create', { url }, 'deny');
+    assert.equal(denied.ok, false);
+    assert.match(denied.e.message, /denied/);
+    assert.equal(await opened(), 0);
+
+    const allowed = await callWithAnswer(granted, 'tab_create', { url }, 'allow');
+    assert.equal(allowed.ok, true);
+    assert.equal(await opened(), 1);
+  } finally {
+    await setMode('autopilot');
+  }
+});
+
 test('fresh install: browser-data tools ask for the Chrome permission first; deny is reported', { skip }, async () => {
   const r = await callWithAnswer(fresh, 'bookmarks_search', { query: 'x' }, 'deny');
   assert.equal(r.ask.grant, 'bookmarks');
