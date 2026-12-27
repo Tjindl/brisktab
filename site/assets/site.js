@@ -39,7 +39,10 @@
     });
     system.addEventListener('change', draw);
     draw();
-    document.querySelector('.top')?.append(button);
+    document.querySelector('.toolbar')?.append(button);
+
+    // The page scrolls inside the window, so give it the keyboard: space, arrows and Page Down.
+    if (!location.hash) document.querySelector('.page')?.focus({ preventScroll: true });
 
     // Docs: mark the section being read in the table of contents.
     const links = [...document.querySelectorAll('.toc a')];
@@ -50,14 +53,14 @@
       queued = false;
       let at = -1;
       targets.forEach((t, i) => {
-        if (t && t.getBoundingClientRect().top < 120) at = i;
+        if (t && t.getBoundingClientRect().top < 220) at = i;
       });
       links.forEach((a, i) => (i === at ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current')));
     };
     addEventListener('scroll', () => {
       if (!queued) requestAnimationFrame(mark);
       queued = true;
-    }, { passive: true });
+    }, { passive: true, capture: true }); // capture: the page scrolls, not the document
     mark();
   });
 })();

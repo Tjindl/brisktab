@@ -12,16 +12,22 @@
 </head>
 <body>
 <a class="skip" href="#content">Skip to content</a>
-<header class="top">
-  <a class="brand" href="./"><img src="assets/icon-128.png" alt="" width="28" height="28" />Brisktab</a>
-  <nav aria-label="Site">
-    <a href="docs.html" aria-current="page">Docs</a>
-    <a href="docs.html#tools">Tools</a>
-    <a href="benchmarks.html">Benchmarks</a>
-    <a href="privacy.html">Privacy</a>
-    <a href="https://github.com/Tjindl/brisktab">GitHub</a>
-  </nav>
-</header>
+<div class="browser">
+  <header class="chrome">
+    <nav class="tabs" aria-label="Site">
+      <span class="lights" aria-hidden="true"><i></i><i></i><i></i></span>
+      <a class="tab" href="./"><img src="assets/icon-128.png" alt="" width="18" height="18" />Brisktab</a>
+      <a class="tab" href="docs.html" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg>Docs</a>
+      <a class="tab" href="benchmarks.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-6M12 20V4M19 20v-10"/></svg>Benchmarks</a>
+      <a class="tab" href="privacy.html"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6z"/></svg>Privacy</a>
+      <a class="tab" href="https://github.com/Tjindl/brisktab"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5"/></svg>GitHub</a>
+    </nav>
+    <div class="toolbar">
+      <div class="url" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span><b>tjindl.github.io</b>/brisktab/docs.html</span></div>
+      <a class="btn primary" href="https://chromewebstore.google.com/detail/brisktab/pjcegiponnjfmkbfiapcjhjahecbpdpm">Add to Chrome</a>
+    </div>
+  </header>
+  <div class="page" tabindex="-1">
 
 <div class="doc">
   <nav class="toc" aria-label="On this page">
@@ -284,5 +290,7 @@ npm run package:extension   # builds the Chrome Web Store zip in dist/</code></p
   <p>Brisktab is open source under the <a href="https://github.com/Tjindl/brisktab/blob/main/LICENSE">Apache License 2.0</a>. Copyright 2026 Tushar Jindal.</p>
   <p>An independent project, not affiliated with, endorsed by or sponsored by Google or Anthropic. Chrome and Google Antigravity are trademarks of Google LLC.</p>
 </footer>
+  </div>
+</div>
 </body>
 </html>
