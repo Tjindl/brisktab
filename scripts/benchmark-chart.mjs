@@ -185,7 +185,7 @@ export function chartSvg(view, { kind = 'time', palette = 'light', width = 920, 
   });
 
   const label = kind === 'time' ? 'Median time per operation for Brisktab, Chrome DevTools MCP and Playwright MCP' : 'Bytes each tool returns to the agent';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}" style="font-family:${FONT}">${palette === 'css' ? '' : `<rect width="100%" height="100%" style="fill:${c.surface}"/>`}${out.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${esc(label)}" style="font-family:${palette === 'css' ? 'var(--sans)' : FONT}">${palette === 'css' ? '' : `<rect width="100%" height="100%" style="fill:${c.surface}"/>`}${out.join('')}</svg>`;
 }
 
 /** A standalone SVG with margins, for the README. */

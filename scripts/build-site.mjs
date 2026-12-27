@@ -132,8 +132,9 @@ function privacyPage() {
       .replace(/<title>.*?<\/title>/, '<title>Brisktab privacy policy</title>')
       .replace(/<meta name="description"[^>]*>/, '<meta name="description" content="What Brisktab does with your data: nothing leaves your computer through it." />')
       .replace(' aria-current="page"', '')
-      .replace('<a href="privacy.html">', '<a href="privacy.html" aria-current="page">') +
-    `<div class="doc"><div></div><article class="prose" id="content">\n${markdown(fs.readFileSync(path.join(root, 'PRIVACY.md'), 'utf8'))}\n</article></div>\n` +
+      .replace('<a class="tab" href="privacy.html">', '<a class="tab" href="privacy.html" aria-current="page">')
+      .replace('/brisktab/docs.html</span>', '/brisktab/privacy.html</span>') +
+    `<div class="doc single"><article class="prose" id="content">\n${markdown(fs.readFileSync(path.join(root, 'PRIVACY.md'), 'utf8'))}\n</article></div>\n` +
     foot
   );
 }
