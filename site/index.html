@@ -10,6 +10,7 @@
 <meta property="og:image" content="assets/og.png" />
 <link rel="icon" href="assets/icon-128.png" />
 <link rel="stylesheet" href="assets/site.css" />
+<script src="assets/site.js"></script>
 </head>
 <body class="landing">
 <a class="skip" href="#main">Skip to content</a>
@@ -88,19 +89,17 @@
   </section>
 
   <section class="can" aria-labelledby="can">
-    <div class="can-head">
     <h2 id="can">What your agent can do</h2>
-    <p class="intro">31 tools, grouped the way you'd describe the job. The <a href="docs.html#tools">tool reference</a> lists every parameter.</p>
-    </div>
+    <p class="intro">31 tools, grouped the way you'd describe the job. Each one links to its parameters in the <a href="docs.html#tools">tool reference</a>.</p>
     <dl class="caps">
-      <div><dt>Read any page</dt><dd>A compact list of what's on screen and clickable, including inside Shadow DOM and same-origin frames. Later reads send only the changes. Clean text extraction, and several tabs at once.</dd></div>
-      <div><dt>Act like a person</dt><dd>Click, type, pick options, press keys, scroll, drag and drop, upload files from disk, and answer the page's alerts and confirm dialogs. Target elements by their visible label (“Send”), no lookup step needed.</dd></div>
-      <div><dt>Work in rich editors</dt><dd>With <code>trusted: true</code>, input arrives as real keyboard and mouse events, so chat apps and editors like WhatsApp, Slack and Notion accept it. The debugger detaches by itself 4 seconds later.</dd></div>
-      <div><dt>See the screen</dt><dd>Screenshots in page coordinates, close-ups of a region, and numbered labels on every clickable element.</dd></div>
-      <div><dt>Debug your web app</dt><dd>Console messages, network requests with status and timing, page scripts, and raw DevTools protocol commands when you need them.</dd></div>
-      <div><dt>Use your browser's memory</dt><dd>Search history and bookmarks, and wait for a download to finish and get its file path. Each is off until you allow it.</dd></div>
-      <div><dt>Show its work</dt><dd>Record a GIF of the task with clicks marked, or copy the session as a Playwright test.</dd></div>
-      <div><dt>Juggle tabs and browsers</dt><dd>Each agent session gets its own tab group. If Chrome and Brave are both connected, the agent can be pointed at one.</dd></div>
+      <div><dt>Read any page</dt><dd>A compact list of what's on screen and clickable, including inside Shadow DOM and same-origin frames. Later reads send only the changes. Clean text extraction, and several tabs at once.</dd><dd class="tools-used"><a href="docs.html#tool-read_page">read_page</a><a href="docs.html#tool-read_tabs_batch">read_tabs_batch</a><a href="docs.html#tool-extract_text">extract_text</a><a href="docs.html#tool-find_elements">find_elements</a><a href="docs.html#tool-navigate">navigate</a><a href="docs.html#tool-wait_for">wait_for</a></dd></div>
+      <div><dt>Act like a person</dt><dd>Click, type, pick options, press keys, scroll, drag and drop, upload files from disk, and answer the page's alerts and confirm dialogs. Target elements by their visible label (“Send”), no lookup step needed.</dd><dd class="tools-used"><a href="docs.html#tool-click">click</a><a href="docs.html#tool-type_text">type_text</a><a href="docs.html#tool-press_key">press_key</a><a href="docs.html#tool-select_option">select_option</a><a href="docs.html#tool-scroll">scroll</a><a href="docs.html#tool-drag">drag</a><a href="docs.html#tool-upload_file">upload_file</a><a href="docs.html#tool-handle_dialog">handle_dialog</a></dd></div>
+      <div><dt>Work in rich editors</dt><dd>With <code>trusted: true</code>, input arrives as real keyboard and mouse events, so chat apps and editors like WhatsApp, Slack and Notion accept it. The debugger detaches by itself 4 seconds later.</dd><dd class="tools-used"><a href="docs.html#tool-batch_actions">batch_actions</a></dd></div>
+      <div><dt>See the screen</dt><dd>Screenshots in page coordinates, close-ups of a region, and numbered labels on every clickable element.</dd><dd class="tools-used"><a href="docs.html#tool-screenshot">screenshot</a></dd></div>
+      <div><dt>Debug your web app</dt><dd>Console messages, network requests with status and timing, page scripts, and raw DevTools protocol commands when you need them.</dd><dd class="tools-used"><a href="docs.html#tool-inspect_console">inspect_console</a><a href="docs.html#tool-inspect_network">inspect_network</a><a href="docs.html#tool-execute_js">execute_js</a><a href="docs.html#tool-cdp_command">cdp_command</a></dd></div>
+      <div><dt>Use your browser's memory</dt><dd>Search history and bookmarks, and wait for a download to finish and get its file path. Each is off until you allow it.</dd><dd class="tools-used"><a href="docs.html#tool-history_search">history_search</a><a href="docs.html#tool-bookmarks_search">bookmarks_search</a><a href="docs.html#tool-downloads">downloads</a></dd></div>
+      <div><dt>Show its work</dt><dd>Record a GIF of the task with clicks marked, or copy the session as a Playwright test.</dd><dd class="tools-used"><a href="docs.html#tool-record_gif">record_gif</a></dd></div>
+      <div><dt>Juggle tabs and browsers</dt><dd>Each agent session gets its own tab group. If Chrome and Brave are both connected, the agent can be pointed at one.</dd><dd class="tools-used"><a href="docs.html#tool-tabs_list">tabs_list</a><a href="docs.html#tool-tab_create">tab_create</a><a href="docs.html#tool-tab_close">tab_close</a><a href="docs.html#tool-tab_focus">tab_focus</a><a href="docs.html#tool-resize_window">resize_window</a><a href="docs.html#tool-list_browsers">list_browsers</a><a href="docs.html#tool-select_browser">select_browser</a></dd></div>
     </dl>
   </section>
 
@@ -160,7 +159,7 @@
     </video>
   </section>
 
-  <section aria-labelledby="setup">
+  <section class="setup" aria-labelledby="setup">
     <h2 id="setup">Set up in three steps</h2>
     <p class="intro">You need Node.js 18 or newer and Chrome, Edge, Brave, Arc or Vivaldi.</p>
     <ol class="steps">
