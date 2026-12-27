@@ -7,8 +7,11 @@
  *     exactly the tools and parameters the MCP server sends,
  *   - renders PRIVACY.md as privacy.html (the Chrome Web Store needs a public policy URL),
  *   - draws the benchmark page and the landing page's summary from bench/results/tool-bench.json.
+ *   - adds a content hash to the styles' and scripts' addresses, so a page never runs with the
+ *     ones a browser kept from an earlier version of the site.
  * Zero dependencies, like the rest of the project.
  */
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -191,6 +194,14 @@ for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.html'))) {
   fs.writeFileSync(p, html);
 }
 fs.writeFileSync(path.join(out, 'privacy.html'), stamp(privacyPage()).replace('<!-- SUPPORT -->', supportHtml()));
+for (const f of fs.readdirSync(out).filter((f) => f.endsWith('.html'))) {
+  const p = path.join(out, f);
+  const html = fs.readFileSync(p, 'utf8').replace(/"(assets\/[\w-]+\.(?:css|js))"/g, (_, file) => {
+    const hash = crypto.createHash('sha256').update(fs.readFileSync(path.join(out, file))).digest('hex').slice(0, 10);
+    return `"${file}?v=${hash}"`;
+  });
+  fs.writeFileSync(p, html);
+}
 fs.writeFileSync(path.join(out, '.nojekyll'), '');
 
 console.log(`Built _site/ for Brisktab ${version}: ${fs.readdirSync(out).filter((f) => f.endsWith('.html')).join(', ')}`);
