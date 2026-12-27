@@ -159,6 +159,18 @@ export function evaluatePermission({ tool, url = '', settings, destinations = []
     }
   }
 
+  // Opening a tab at an address is a navigation, and an address can carry data out: strict mode
+  // asks, as it does for navigate. Balanced and autopilot let navigations through.
+  if (tool === 'tab_create' && destinations.length && settings?.permissionMode === PERMISSION_MODES.STRICT) {
+    const site = extractHostname(destinations[0]);
+    return {
+      allow: false,
+      needsApproval: true,
+      reason: `Strict mode requires approval for "${tool}" on "${site || destinations[0]}".`,
+      domain: site,
+    };
+  }
+
   // Tab management and browser-data tools never get blocked by the current tab's URL
   if (TABLESS_TOOLS.has(tool)) {
     return { allow: true, needsApproval: false, reason: 'tab_management', domain: OPTIONAL_PERMISSION_FOR[tool] ? '' : domain };

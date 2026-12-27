@@ -93,6 +93,31 @@ test('history_search asks in every mode and ignores trusted sites; paused still 
   assert.equal(paused.needsApproval, false);
 });
 
+test('opening a tab at an address asks in "Ask every time" mode, as navigate does', async () => {
+  const { destinationUrls } = await import('../extension/background/tool-executor.js');
+  const verdict = (args, permissionMode, extra = {}) =>
+    evaluatePermission({
+      tool: 'tab_create',
+      url: args.url,
+      settings: { permissionMode, ...extra },
+      destinations: destinationUrls('tab_create', args),
+    });
+
+  // No scheme: the ask still names the site the tab would open.
+  for (const url of ['https://other.example/?q=private', 'other.example/?q=private']) {
+    const v = verdict({ url }, PERMISSION_MODES.STRICT);
+    assert.equal(v.allow, false, url);
+    assert.equal(v.needsApproval, true, url);
+    assert.equal(v.domain, 'other.example', url);
+  }
+  // Trusted sites ask too, as they do for navigate in this mode.
+  assert.equal(verdict({ url: 'https://other.example/' }, PERMISSION_MODES.STRICT, { trustedDomains: ['other.example'] }).needsApproval, true);
+  // A blank tab sends nothing anywhere, and the other modes open pages without asking.
+  assert.equal(verdict({}, PERMISSION_MODES.STRICT).allow, true);
+  assert.equal(verdict({ url: 'https://other.example/' }, PERMISSION_MODES.BALANCED).allow, true);
+  assert.equal(verdict({ url: 'https://other.example/' }, PERMISSION_MODES.AUTOPILOT).allow, true);
+});
+
 test('bookmarks and downloads are reads that the current tab\'s blocklist does not affect', () => {
   for (const tool of ['bookmarks_search', 'downloads']) {
     const v = evaluatePermission({
